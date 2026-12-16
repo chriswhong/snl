@@ -7,6 +7,7 @@ import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isFiltering, ma
 import { ROLES, type RoleConfig } from './roles';
 import FilterBar from './components/FilterBar';
 import ViewSwitcher from './components/ViewSwitcher';
+import BottomSheet, { useMediaQuery } from './components/BottomSheet';
 import HostCircle from './components/HostCircle';
 import HostCard from './components/HostCard';
 import Links, { ActiveLinks, curve, type LinkPath } from './components/Links';
@@ -176,6 +177,30 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
   const activeKey = pinnedKey ?? hoverKey;
   const active = activeKey ? byKey.get(activeKey)! : null;
   const activeId = active?.id ?? null;
+
+  // Touch screens and narrow windows get a bottom sheet instead of the floating card.
+  const sheet = useMediaQuery('(hover: none), (max-width: 640px)');
+  const sheetOpen = sheet && !!pinnedKey && !!active?.id;
+  const [sheetH, setSheetH] = useState(0);
+  const closeCard = useCallback(() => {
+    setPinnedKey(null);
+    setHoverKey(null);
+  }, []);
+  // Keep the tapped circle in the gap between the sticky filter bar and the sheet.
+  useEffect(() => {
+    if (!sheetOpen || !sheetH || !pinnedKey) return;
+    const el = els.current.get(pinnedKey);
+    if (!el) return;
+    const t = setTimeout(() => {
+      // After any scrollIntoView from pick() has settled.
+      const r = el.getBoundingClientRect();
+      const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 120) + 8;
+      const bottom = innerHeight - sheetH - 12;
+      const target = r.bottom > bottom || r.top < top ? r.top - (top + Math.max(0, (bottom - top - r.height) / 2)) : 0;
+      if (target) scrollBy({ top: target, behavior: 'smooth' });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [sheetOpen, sheetH, pinnedKey]);
 
   // URL: filters plus ?person=<slug> while someone is pinned (hover alone doesn't change it).
   const slugs = useMemo(() => personSlugs(people), [people]);
@@ -362,7 +387,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
       {/* Grid + sticky minimap sidebar side by side, so the map never covers the grid. */}
       <div className="mx-auto flex max-w-[1800px] items-start gap-6 px-6">
       <Popover.Root
-        open={!!active?.id}
+        open={!!active?.id && !sheet}
         onOpenChange={(open) => {
           if (!open) {
             setPinnedKey(null);
@@ -451,7 +476,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
             })}
           </div>
         </main>
-        <Popover.Portal>
+        {!sheet && <Popover.Portal>
           <Popover.Content
             side="right"
             align="center"
@@ -485,8 +510,26 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
               />
             )}
           </Popover.Content>
-        </Popover.Portal>
+        </Popover.Portal>}
       </Popover.Root>
+      <BottomSheet open={sheetOpen} onClose={closeCard} onHeight={setSheetH} label={active?.id ? people[active.id].name : 'Details'}>
+        {sheetOpen && active?.id && (
+          <HostCard
+            wide
+            cfg={cfg}
+            app={active}
+            people={people}
+            count={countOf(active.id)}
+            dutyCount={dutyCounts.get(active.id) ?? 0}
+            castInfo={castById.get(active.id)}
+            hosted={hostedBy.get(active.id) ?? []}
+            seasonYears={(n: number) => seasons.find((x) => x.season === n)?.years ?? ''}
+            stints={byPerson.get(active.id)!}
+            pinned
+            onClose={closeCard}
+          />
+        )}
+      </BottomSheet>
 
       {role !== 'cast' && <Minimap
         seasons={seasons}

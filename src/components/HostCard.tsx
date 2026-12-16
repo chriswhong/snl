@@ -18,6 +18,8 @@ interface Props {
   castInfo?: CastMember;
   hosted: Episode[];
   seasonYears: (season: number) => string;
+  /** Fill the container (bottom sheet) instead of the popover's fixed width. */
+  wide?: boolean;
 }
 
 /** Popover content for a host, musical guest or cast member. */
@@ -27,7 +29,7 @@ export default function HostCard(props: Props) {
   const five = n >= 5 && cfg.role === 'hosts';
 
   return (
-    <div className="w-[290px] text-[13px]">
+    <div className={cx('text-[13px]', props.wide ? 'w-full' : 'w-[290px]')}>
       <header className="mb-2.5 flex items-center gap-3">
         {p.img ? (
           <img src={p.img} alt="" className="size-16 flex-none rounded-full bg-chip object-cover object-[50%_18%]" />

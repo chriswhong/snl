@@ -44,3 +44,9 @@ html {
 .chart[data-focus] .host[data-off]:not([data-hi]) { opacity: .06; }
 .chart[data-focus] .link:not(.on) { opacity: .06; }
 .link.on { opacity: 1; stroke-width: 2.2; }
+
+/* Bottom sheet (touch / small screens) slides up from the bottom edge. */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
