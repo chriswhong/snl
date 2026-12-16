@@ -13,6 +13,8 @@ export interface SearchEntry {
 }
 
 interface Props {
+  /** Stretch to the container (mobile bar) instead of a fixed width. */
+  wide?: boolean;
   value: string;
   entries: SearchEntry[];
   noun: string;
@@ -24,7 +26,7 @@ interface Props {
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Combobox (ARIA 1.2 pattern) over the real host names, listbox in a Radix Popover. */
-export default function SearchBox({ value, entries, noun, dutyIcon, onChange, onSelect }: Props) {
+export default function SearchBox({ value, entries, noun, dutyIcon, onChange, onSelect, wide }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
@@ -50,7 +52,7 @@ export default function SearchBox({ value, entries, noun, dutyIcon, onChange, on
   return (
     <Popover.Root open={show} onOpenChange={setOpen}>
       <Popover.Anchor asChild>
-        <div className="relative">
+        <div className={wide ? 'relative min-w-0 flex-1' : 'relative'}>
           <FontAwesomeIcon icon={faMagnifyingGlass} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[11px] text-muted" />
           <input
             type="text"
@@ -84,7 +86,7 @@ export default function SearchBox({ value, entries, noun, dutyIcon, onChange, on
                 else onChange('');
               }
             }}
-            className="w-[170px] rounded-full border border-faint bg-panel py-1 pr-7 pl-8 text-[12.5px] text-ink outline-none placeholder:text-muted focus:border-ink"
+            className={`${wide ? 'w-full' : 'w-[170px]'} rounded-full border border-faint bg-panel py-1 pr-7 pl-8 text-[12.5px] text-ink outline-none placeholder:text-muted focus:border-ink`}
           />
           {value && (
             <button
