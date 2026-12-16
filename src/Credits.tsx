@@ -85,7 +85,11 @@ export default function Credits() {
           The data build checks every image's license and leaves out any it can't confirm as free (public domain, CC0, CC BY, CC BY-SA,
           GFDL). Where the file page names no author, the credit reads “Unknown author” and links to that page, which has the
           image's full source and history. People without a photo appear as initials. If you
-          made one of these photos and want it credited differently or removed, please get in touch.
+          made one of these photos and want it credited differently or removed, or you spot a mistake, get in touch on Bluesky at{' '}
+          <a href="https://bsky.app/profile/chriswhong.bsky.social" className="underline decoration-faint underline-offset-2 hover:text-ink">
+            @chriswhong.bsky.social
+          </a>
+          .
         </p>
 
         <h2 className="pt-2 text-lg font-bold text-ink">Software</h2>

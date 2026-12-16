@@ -524,6 +524,17 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
         </a>
         .
         <p className="mt-2">
+          Made by{' '}
+          <a className="underline decoration-muted underline-offset-2" href="https://chriswhong.com">
+            Chris Whong
+          </a>
+          . Corrections or questions:{' '}
+          <a className="underline decoration-muted underline-offset-2" href="https://bsky.app/profile/chriswhong.bsky.social">
+            @chriswhong.bsky.social
+          </a>
+          .
+        </p>
+        <p className="mt-2">
           An unofficial fan project. Not affiliated with or endorsed by NBC, NBCUniversal, Broadway Video or <i>Saturday Night Live</i>.
           “Saturday Night Live” and “SNL” are trademarks of NBCUniversal Media, LLC.
         </p>
