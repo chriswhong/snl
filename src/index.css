@@ -13,7 +13,7 @@
   --color-c3: #b78fd0;
   --color-c2: #6fa7c9;
   --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
 }
 
 /* Grid geometry: rows fill the available width (auto-fill). */

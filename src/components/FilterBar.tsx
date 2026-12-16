@@ -33,7 +33,7 @@ interface Props {
   genreCounts: Map<string, number>;
   dirty: boolean;
   onReset: () => void;
-  /** View switcher, shown next to the title. */
+  /** View switcher: the last word of the title. */
   nav: ReactNode;
 }
 
@@ -107,10 +107,9 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
               compact ? 'text-[19px]' : 'text-[clamp(26px,3.4vw,42px)]',
             )}
           >
-            Every <em className="font-serif font-normal tracking-[-0.01em]">Saturday Night Live</em> {cfg.titleTail}
+            Every <em className="font-serif font-normal tracking-[-0.01em]">Saturday Night Live</em> {nav}
           </h1>
         </div>
-        {nav}
         <div className="ml-auto flex items-center gap-3 text-[13px] text-muted" aria-live="polite">
           <span>
             <b className="font-semibold text-ink">{stats.people.toLocaleString()}</b> {stats.people === 1 ? cfg.noun : cfg.nounPlural} ·{' '}

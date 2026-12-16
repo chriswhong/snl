@@ -65,6 +65,16 @@ npm run build   # typecheck + production build to dist/
 
 URL parameters save the current filters, so you can link to a filtered view, e.g. `?n=5&g=female` for women in the Five-Timers Club, or `?m=1` for hosts who were also the musical guest.
 
+## Search & AI readability
+
+`scripts/seo.mjs` is a Vite plugin that, on every build, reads `public/snl.json` and writes:
+
+- **`<head>` tags** per page: title, description, canonical, Open Graph and Twitter cards (`public/og-*.png`), favicon, and JSON-LD (`WebSite`, `Person`, `TVSeries`, `CollectionPage`, `Dataset`).
+- **No-JavaScript fallback** inside `#root`: a short summary and the full list, for crawlers that don't run JavaScript. React replaces it on load.
+- **Markdown twins** of each page (`/index.md`, `/musical-guests/index.md`, `/cast/index.md`, `/credits/index.md`), plus `/sitemap.md`, `/llms.txt`, `/robots.txt` and `/sitemap.xml`.
+
+Everything regenerates from the data, so the weekly refresh keeps counts and dates current. The `og-*.png` images are screenshots and are not regenerated automatically.
+
 ## Licenses & credit
 
 - **Code:** MIT (see `LICENSE`). Bundled open-source dependencies (React, Radix UI, Font Awesome Free, …) are all MIT, 0BSD or CC BY 4.0; the build writes their notices to `dist/third-party-licenses.md`, linked from `/credits/`.

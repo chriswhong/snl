@@ -4,8 +4,9 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMasksTheater, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, CastMember, Episode, Filters, Role, SnlData } from './types';
 import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isFiltering, matches, readUrl, siteRoot, writeUrl } from './lib';
-import { ROLE_ORDER, ROLES, type RoleConfig } from './roles';
+import { ROLES, type RoleConfig } from './roles';
 import FilterBar from './components/FilterBar';
+import ViewSwitcher from './components/ViewSwitcher';
 import HostCircle from './components/HostCircle';
 import HostCard from './components/HostCard';
 import Links, { ActiveLinks, curve, type LinkPath } from './components/Links';
@@ -37,38 +38,21 @@ export default function App({ role }: { role: Role }) {
   return <Viz data={data} cfg={cfg} />;
 }
 
-function Nav({ cfg }: { cfg: RoleConfig }) {
-  const root = siteRoot();
-  return (
-    <nav aria-label="Views" className="inline-flex shrink-0 rounded-full border border-faint p-0.5 text-[12.5px]">
-      {ROLE_ORDER.map((r) => {
-        const here = r === cfg.role;
-        const R = ROLES[r];
-        return (
-          <a
-            key={r}
-            href={`${root}${R.path}`}
-            aria-current={here ? 'page' : undefined}
-            className={
-              here
-                ? 'inline-flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 font-semibold text-bg'
-                : 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-muted hover:text-ink'
-            }
-          >
-            <FontAwesomeIcon icon={R.tabIcon} className="text-[11px]" />
-            {R.tab}
-          </a>
-        );
-      })}
-    </nav>
-  );
-}
-
 function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
   const { seasons, episodes, people } = data;
   const role = cfg.role;
   const first = seasons[0].season;
   const last = seasons.at(-1)!.season;
+
+  // People per view, for the view switcher.
+  const roleCounts = useMemo(
+    () => ({
+      hosts: new Set(episodes.flatMap((e) => e.hosts)).size,
+      guests: new Set(episodes.flatMap((e) => e.guests)).size,
+      cast: data.cast.length,
+    }),
+    [episodes, data.cast],
+  );
 
   // ------------------------------------------------------------ derived structure (for this page's role)
   const { bySeason, byPerson, byKey, counts, dutyCounts, castById, hostedBy } = useMemo(() => {
@@ -336,7 +320,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
         genreCounts={genreCounts}
         dirty={isDirty(filters, first, last)}
         onReset={() => setFilters(defaultFilters(first, last, filters.lines))}
-        nav={<Nav cfg={cfg} />}
+        nav={<ViewSwitcher cfg={cfg} counts={roleCounts} />}
       />
       <p className="mx-auto max-w-[1800px] px-6 pt-3 text-[13px] leading-snug text-muted"><span className="block max-w-[110ch]">
           {cfg.dek(counts.size, episodes.length, seasons.length)}{' '}

@@ -95,7 +95,11 @@ export default function Credits() {
         <h2 className="pt-2 text-lg font-bold text-ink">Software</h2>
         <p>
           Icons by <a href="https://fontawesome.com" className="underline decoration-faint underline-offset-2 hover:text-ink">Font Awesome</a> Free (
-          <a href="https://fontawesome.com/license/free" className="underline decoration-faint underline-offset-2 hover:text-ink">icons CC BY 4.0, code MIT</a>). Built with React, Radix UI, Tailwind CSS
+          <a href="https://fontawesome.com/license/free" className="underline decoration-faint underline-offset-2 hover:text-ink">icons CC BY 4.0, code MIT</a>). Title type is{' '}
+          <a href="https://fonts.google.com/specimen/Instrument+Serif" className="underline decoration-faint underline-offset-2 hover:text-ink">
+            Instrument Serif
+          </a>{' '}
+          by the Instrument Serif Project Authors (SIL Open Font License 1.1). Built with React, Radix UI, Tailwind CSS
           and Vite. Licenses for all bundled open-source code:{' '}
           <a href={`${siteRoot()}third-party-licenses.md`} className="underline decoration-faint underline-offset-2 hover:text-ink">third-party-licenses.md</a>.
         </p>
