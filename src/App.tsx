@@ -576,6 +576,10 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
           <a className="underline decoration-muted underline-offset-2" href="https://chriswhong.com">
             Chris Whong
           </a>
+          , with help from{' '}
+          <a className="underline decoration-muted underline-offset-2" href="https://claude.com/claude-code">
+            Claude Code
+          </a>
           . Corrections or questions:{' '}
           <a className="underline decoration-muted underline-offset-2" href="https://bsky.app/profile/chriswhong.bsky.social">
             @chriswhong.bsky.social
