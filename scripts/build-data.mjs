@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chunk, get } from './wiki.mjs';
 import { addImageCredits } from './image-credits.mjs';
+import { addGenres } from './genres.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'snl.json');
@@ -295,6 +296,7 @@ const cast = castRaw.map(({ title, name, stints, rep, featured, update, writer }
 }));
 
 await addImageCredits(people);
+await addGenres(people, episodes.flatMap((e) => e.guests));
 
 const out = {
   generated: new Date().toISOString(),

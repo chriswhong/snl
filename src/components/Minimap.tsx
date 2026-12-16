@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronDown, faChevronUp, faMap } from '@fortawesome/free-solid-svg-icons';
+import { faMap } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, Person, Season } from '../types';
 import { decadeOf, tier } from '../lib';
 import { curve } from './Links';
@@ -27,7 +27,8 @@ interface Props {
 // Geometry: one dot per stint, wrapped like the main grid; small gap between seasons.
 const P = 5; // dot pitch
 const RP = 6; // row pitch
-const LABEL = 30;
+const GUTTER = 40; // px on screen for the decade labels
+const LABEL_PX = 11; // decade label font size on screen
 const PAD = 4;
 const SG = 2.5; // gap between seasons
 const MAX_W = 216; // px on screen; the sidebar has a fixed width so it can't feed back into the grid's column count
@@ -43,7 +44,6 @@ const TIER_COLOR: Record<number, string> = {
 
 export default function Minimap(props: Props) {
   const { seasons, bySeason, byPerson, people, countOf, range, activeId, activeKey, visible, onSeason, onPick } = props;
-  const [open, setOpen] = useState(true);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
@@ -60,21 +60,8 @@ export default function Minimap(props: Props) {
     }
     return { blocks, H: y - SG + PAD };
   }, [seasons, bySeason, cols, props.fixed]);
-  const W = LABEL + cols * P + PAD;
-
-  const pos = useMemo(() => {
-    const m = new Map<string, [number, number]>();
-    for (const [season, list] of bySeason) {
-      const { y0 } = blocks.get(season)!;
-      list.forEach((a, i) =>
-        m.set(a.key, a.col !== undefined ? [LABEL + a.col * P + P / 2, y0 + RP / 2] : [LABEL + (i % cols) * P + P / 2, y0 + Math.floor(i / cols) * RP + RP / 2]),
-      );
-    }
-    return m;
-  }, [bySeason, blocks, cols]);
-
-  // Always the sidebar's full width; if that makes it taller than the room under
-  // the sticky filter bar (published as --bar-h), the map scrolls inside the sidebar.
+  // The whole map is always visible: as wide as the sidebar allows, but scaled down
+  // further when needed to fit the room under the sticky filter bar (--bar-h).
   const room = () => innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 120) - 70;
   const [maxH, setMaxH] = useState(room);
   useEffect(() => {
@@ -86,18 +73,23 @@ export default function Minimap(props: Props) {
       removeEventListener('bar-resize', on);
     };
   }, []);
-  const scale = MAX_W / W;
+  // Scale the dots to fit; the label gutter stays a fixed size on screen.
+  const scale = Math.min((MAX_W - GUTTER) / (cols * P + PAD), maxH / H);
+  const LABEL = GUTTER / scale;
+  const W = LABEL + cols * P + PAD;
 
-  // Keep the on-screen seasons in view inside the (possibly scrolling) map.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = scrollRef.current;
-    if (!box || !visible || drag.current) return;
-    const top = blocks.get(visible[0])!.y0 * scale;
-    const bottom = (blocks.get(visible[1])!.y0 + blocks.get(visible[1])!.rows * RP) * scale;
-    if (top < box.scrollTop || bottom - top > box.clientHeight) box.scrollTop = top - 8;
-    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 8;
-  }, [visible, blocks, scale, open]);
+  const pos = useMemo(() => {
+    const m = new Map<string, [number, number]>();
+    for (const [season, list] of bySeason) {
+      const { y0 } = blocks.get(season)!;
+      list.forEach((a, i) =>
+        m.set(a.key, a.col !== undefined ? [LABEL + a.col * P + P / 2, y0 + RP / 2] : [LABEL + (i % cols) * P + P / 2, y0 + Math.floor(i / cols) * RP + RP / 2]),
+      );
+    }
+    return m;
+  }, [bySeason, blocks, cols, LABEL]);
+
+
 
   // Pointer → season row / stint under it.
   const hit = (e: React.PointerEvent) => {
@@ -121,25 +113,19 @@ export default function Minimap(props: Props) {
 
   return (
     <aside className="sticky top-[calc(var(--bar-h,120px)+16px)] mt-4 hidden w-[236px] shrink-0 rounded-xl border border-faint bg-panel lg:block">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-xs font-semibold text-muted hover:text-ink"
-      >
+      <div className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold text-muted">
         <FontAwesomeIcon icon={faMap} className="text-[11px]" />
-        <span className="max-w-[130px] truncate text-left">{activeId ? people[activeId].name : 'All seasons'}</span>
+        <span className="max-w-[170px] truncate text-left">{activeId ? people[activeId].name : 'All seasons'}</span>
         {activeId && <span className="font-normal">· {active.length}</span>}
-        <FontAwesomeIcon icon={open ? faChevronDown : faChevronUp} className="ml-auto text-[10px]" />
-      </button>
-      {open && (
-        <div ref={scrollRef} style={{ maxHeight: maxH }} className="overflow-y-auto overscroll-contain px-2 pb-2">
+      </div>
+      {(
+        <div className="px-2 pb-2">
         <svg
           ref={svgRef}
           width={W * scale}
           height={H * scale}
           viewBox={`0 0 ${W} ${H}`}
-          className="block cursor-pointer touch-none select-none"
+          className="mx-auto block cursor-pointer touch-none select-none"
           role="img"
           aria-label="Minimap of all seasons. Click or drag to scroll; click a dot to jump to that host."
           onPointerDown={(e) => {
@@ -175,7 +161,7 @@ export default function Minimap(props: Props) {
               strokeWidth={0.6}
             />
           )}
-          <Labels seasons={seasons} range={range} width={W} blocks={blocks} />
+          <Labels seasons={seasons} range={range} width={W} blocks={blocks} label={LABEL} scale={scale} />
           <Dots bySeason={bySeason} people={people} pos={pos} isOn={props.isOn} range={range} dim={!!activeId} />
           {active.length > 0 && (
             <g>
@@ -224,25 +210,30 @@ const Labels = memo(function Labels({
   range,
   width,
   blocks,
+  label,
+  scale,
 }: {
   seasons: Season[];
   range: [number, number];
   width: number;
   blocks: Map<number, { y0: number; rows: number }>;
+  label: number;
+  scale: number;
 }) {
+  const fs = LABEL_PX / scale; // constant on-screen size whatever the map's scale
   return (
-    <g className="fill-muted" fontSize={4.6} fontFamily="var(--font-sans)">
+    <g className="fill-muted" fontSize={fs} fontFamily="var(--font-sans)">
       {seasons.map((s, i) =>
         i > 0 && decadeOf(s.start) !== decadeOf(seasons[i - 1].start) ? (
-          <line key={`d${s.season}`} x1={2} x2={width - PAD} y1={blocks.get(s.season)!.y0 - SG / 2} y2={blocks.get(s.season)!.y0 - SG / 2} stroke="var(--color-gold)" strokeOpacity={0.45} strokeWidth={0.5} />
+          <line key={`d${s.season}`} x1={2} x2={width - PAD} y1={blocks.get(s.season)!.y0 - SG / 2} y2={blocks.get(s.season)!.y0 - SG / 2} stroke="var(--color-gold)" strokeOpacity={0.45} strokeWidth={0.6 / scale} />
         ) : null,
       )}
       {seasons.map((s, i) =>
         i === 0 || decadeOf(s.start) !== decadeOf(seasons[i - 1].start) ? (
           <text
             key={s.season}
-            x={LABEL - 5}
-            y={blocks.get(s.season)!.y0 + RP / 2 + 1.6}
+            x={label - 5 / scale}
+            y={blocks.get(s.season)!.y0 + fs * 0.85}
             textAnchor="end"
             opacity={s.season >= range[0] && s.season <= range[1] ? 1 : 0.35}
           >

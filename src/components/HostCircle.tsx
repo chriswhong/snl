@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import type { IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faMasksTheater, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, Person } from '../types';
 import { RING, cx, fmtDate, initials, tier } from '../lib';
 
@@ -15,6 +15,8 @@ interface Props {
   hi: boolean;
   register: (key: string, el: HTMLElement | null) => void;
 }
+
+const ALUM = { past: 'former SNL cast member', current: 'SNL cast member at the time', future: 'later joined the SNL cast' } as const;
 
 const size = 'relative size-(--cell) shrink-0 rounded-full';
 
@@ -38,7 +40,7 @@ export default memo(function HostCircle({ app, person, count: n, noun, dutyIcon,
       data-off={off || undefined}
       tabIndex={off ? -1 : undefined}
       aria-disabled={off || undefined}
-      aria-label={`${person.name}, season ${app.season}${app.ep ? ` episode ${app.ep.ep}` : ''}${app.badge ? `, ${dutyLabel.toLowerCase()}` : ''}, ${n} time${n > 1 ? 's' : ''} as ${noun}`}
+      aria-label={`${person.name}, season ${app.season}${app.ep ? ` episode ${app.ep.ep}` : ''}${app.badge ? `, ${dutyLabel.toLowerCase()}` : ''}${app.alum ? `, ${ALUM[app.alum]}` : ''}, ${n} time${n > 1 ? 's' : ''} as ${noun}`}
       style={app.col !== undefined ? { gridColumnStart: app.col + 1 } : undefined}
       className={cx(
         size,
@@ -55,6 +57,15 @@ export default memo(function HostCircle({ app, person, count: n, noun, dutyIcon,
         <img src={person.img} alt="" loading="lazy" decoding="async" className="block size-full rounded-full object-cover object-[50%_18%]" />
       ) : (
         initials(person.name)
+      )}
+      {app.alum && (
+        // Cast-member badge: bottom-left, mirroring the duty badge.
+        <span
+          title={ALUM[app.alum]}
+          className="absolute -bottom-[10%] -left-[18%] z-[1] grid size-[48%] place-items-center rounded-full border-2 border-bg bg-gold text-bg shadow-[0_1px_4px_rgba(0,0,0,.5)]"
+        >
+          <FontAwesomeIcon icon={faMasksTheater} className="text-[calc(var(--cell)*0.19)]" />
+        </span>
       )}
       {app.badge && (
         // Badge sits on the rim, bottom-right, above the tier ring.

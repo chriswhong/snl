@@ -28,7 +28,23 @@ export const STROKE: Record<number, string> = {
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/** Broad genres for the musical-guest filter; keys match scripts/genres.mjs. */
+export const GENRES: [string, string][] = [
+  ['pop', 'Pop'],
+  ['rock', 'Rock'],
+  ['hiphop', 'Hip-hop'],
+  ['rnb', 'R&B & soul'],
+  ['country', 'Country'],
+  ['folk', 'Folk & singer-songwriter'],
+  ['jazz', 'Jazz & blues'],
+  ['electronic', 'Electronic & dance'],
+  ['latin', 'Latin'],
+  ['reggae', 'Reggae & world'],
+  ['other', 'Other'],
+];
+
 export function matches(p: Person, count: number, f: Filters, tierOf: (n: number) => number) {
+  if (f.genre && !p.genres?.includes(f.genre)) return false;
   if (f.gender === 'other') {
     if (p.gender === 'male' || p.gender === 'female') return false;
   } else if (f.gender !== 'all' && p.gender !== f.gender) return false;
@@ -37,7 +53,7 @@ export function matches(p: Person, count: number, f: Filters, tierOf: (n: number
   return true;
 }
 
-export const isFiltering = (f: Filters) => f.gender !== 'all' || f.counts.length < 5 || !!f.q || f.duty;
+export const isFiltering = (f: Filters) => f.gender !== 'all' || f.counts.length < 5 || !!f.q || f.duty || !!f.genre;
 
 // ---------------------------------------------------------------- URL state
 const GENDERS: GenderFilter[] = ['all', 'female', 'male', 'other'];
@@ -53,6 +69,7 @@ export function readUrl(first: number, last: number): Filters {
     range: [a >= first && a <= last ? a : first, b >= first && b <= last && b >= (a || first) ? b : last],
     q: qs.get('q') || '',
     duty: qs.get('d') === '1',
+    genre: GENRES.some(([k]) => k === qs.get('genre')) ? qs.get('genre')! : '',
     lines: qs.get('lines') !== '0',
   };
 }
@@ -64,6 +81,7 @@ export function writeUrl(f: Filters, first: number, last: number) {
   if (f.range[0] !== first || f.range[1] !== last) p.set('s', f.range.join('-'));
   if (f.q) p.set('q', f.q);
   if (f.duty) p.set('d', '1');
+  if (f.genre) p.set('genre', f.genre);
   if (!f.lines) p.set('lines', '0');
   const s = p.toString();
   history.replaceState(null, '', s ? `?${s}` : location.pathname);
@@ -75,6 +93,7 @@ export const defaultFilters = (first: number, last: number, lines = true): Filte
   range: [first, last],
   q: '',
   duty: false,
+  genre: '',
   lines,
 });
 

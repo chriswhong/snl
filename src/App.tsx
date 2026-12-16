@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Popover } from 'radix-ui';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faSpinner, faTv } from '@fortawesome/free-solid-svg-icons';
+import { faMasksTheater, faSpinner, faTv } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, CastMember, Episode, Filters, Role, SnlData } from './types';
 import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isFiltering, matches, readUrl, siteRoot, writeUrl } from './lib';
 import { ROLE_ORDER, ROLES, type RoleConfig } from './roles';
@@ -84,12 +84,11 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
     };
     const hostedBy = new Map<string, Episode[]>();
     for (const ep of episodes) for (const h of ep.hosts) (hostedBy.get(h) ?? hostedBy.set(h, []).get(h)!).push(ep);
-    const castById = new Map<string, CastMember>();
+    const castById = new Map<string, CastMember>(data.cast.map((c) => [c.id, c]));
 
     if (role === 'cast') {
       // One appearance per season in the cast (drawn by CastChart as a tenure line).
       for (const c of data.cast) {
-        castById.set(c.id, c);
         counts.set(c.id, c.stints.reduce((n, [a, b]) => n + b - a + 1, 0));
         const hosted = hostedBy.get(c.id)?.length ?? 0;
         if (hosted) dutyCounts.set(c.id, hosted);
@@ -108,7 +107,11 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
         const ids = ep[role].length ? ep[role] : [null];
         for (const id of ids) {
           const pair = id ? ep.duty?.find((d) => (role === 'hosts' ? d[0] : d[1]) === id) : undefined;
-          add({ key: `${i}:${id ?? '-'}`, id, season: ep.season, ep, duty: pair ? (role === 'hosts' ? pair[1] : pair[0]) : undefined, badge: !!pair });
+          const c = role === 'hosts' && id ? castById.get(id) : undefined;
+          const alum = c
+            ? ep.season < c.stints[0][0] ? 'future' : ep.season > c.stints.at(-1)![1] ? 'past' : 'current'
+            : undefined;
+          add({ key: `${i}:${id ?? '-'}`, id, season: ep.season, ep, duty: pair ? (role === 'hosts' ? pair[1] : pair[0]) : undefined, badge: !!pair, alum });
           if (!id) continue;
           counts.set(id, (counts.get(id) ?? 0) + 1);
           if (pair) dutyCounts.set(id, (dutyCounts.get(id) ?? 0) + 1);
@@ -288,7 +291,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
   const selectPerson = useCallback(
     (id: string) => {
       // Clear filters that could hide the person you just asked for.
-      setFilters((f) => ({ ...f, q: people[id].name, gender: 'all', counts: ALL_COUNTS, duty: false }));
+      setFilters((f) => ({ ...f, q: people[id].name, gender: 'all', counts: ALL_COUNTS, duty: false, genre: '' }));
       pendingPick.current = id;
       setPickTick((t) => t + 1);
     },
@@ -303,6 +306,13 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
     if (target.season < lo || target.season > hi) setFilters((f) => ({ ...f, range: [first, last] }));
     requestAnimationFrame(() => pick(target.key));
   }, [pickTick, byPerson, lo, hi, first, last, pick]);
+
+  // Acts per genre (musical guests page), for the genre menu.
+  const genreCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    if (role === 'guests') for (const id of counts.keys()) for (const g of people[id].genres ?? []) m.set(g, (m.get(g) ?? 0) + 1);
+    return m;
+  }, [counts, people, role]);
 
   const searchEntries = useMemo(
     () => [...counts].map(([id, count]) => ({ id, p: people[id], count, duty: dutyCounts.get(id) ?? 0 })),
@@ -329,6 +339,11 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
           ) : (
             <>
               The <FontAwesomeIcon icon={cfg.dutyIcon} className="text-[13px] text-ink" /> badge marks {cfg.dutySentence}.
+              {role === 'hosts' && (
+                <>
+                  {' '}The <FontAwesomeIcon icon={faMasksTheater} className="text-[13px] text-gold" /> badge marks hosts who were, or later became, SNL cast members.
+                </>
+              )}
             </>
           )}
         </p>
@@ -342,6 +357,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
         entries={searchEntries}
         onSelectPerson={selectPerson}
         stats={stats}
+        genreCounts={genreCounts}
         dirty={isDirty(filters, first, last)}
         onReset={() => setFilters(defaultFilters(first, last, filters.lines))}
       />

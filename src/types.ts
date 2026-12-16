@@ -8,6 +8,9 @@ export interface Person {
   wiki: string | null;
   /** Author + license of `img` (always present when img is). */
   credit?: PhotoCredit;
+  /** Musical acts: broad genre buckets (see GENRES) and a few of Wikidata's own labels. */
+  genres?: string[];
+  genreLabels?: string[];
 }
 
 export interface PhotoCredit {
@@ -64,6 +67,8 @@ export interface Appearance {
   duty?: string;
   /** Show the duty badge on this circle (cast: only on the last season, to avoid repeating it). */
   badge?: boolean;
+  /** Hosts only: this host was in the SNL cast before, during or after this episode. */
+  alum?: 'past' | 'current' | 'future';
   /** Fixed column (cast): a person keeps the same column for a whole stint. */
   col?: number;
 }
@@ -76,5 +81,7 @@ export interface Filters {
   range: [number, number];
   q: string;
   duty: boolean;
+  /** Genre bucket key, '' = any (musical guests only). */
+  genre: string;
   lines: boolean;
 }

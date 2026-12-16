@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowUpRightFromSquare, faNewspaper, faPen, faStar, faThumbtack, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUpRightFromSquare, faMasksTheater, faNewspaper, faPen, faStar, faThumbtack, faXmark } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, CastMember, Episode, Person } from '../types';
 import type { RoleConfig } from '../roles';
 import { cx, fmtDate } from '../lib';
@@ -41,6 +41,14 @@ export default function HostCard(props: Props) {
             {cfg.timesText(n)}
             {cfg.role !== 'cast' && dutyCount > 1 && <span className="font-normal text-muted"> · {dutyCount}× double duty</span>}
           </div>
+          {cfg.role === 'guests' && p.genreLabels && <div className="mt-0.5 truncate text-xs text-muted">{p.genreLabels.join(' · ')}</div>}
+          {cfg.role === 'hosts' && props.castInfo && (
+            <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gold px-2 py-0.5 text-[11px] font-semibold text-bg">
+              <FontAwesomeIcon icon={faMasksTheater} className="text-[10px]" />
+              Cast member, season{props.castInfo.stints.length > 1 || props.castInfo.stints[0][0] !== props.castInfo.stints[0][1] ? 's' : ''}{' '}
+              {props.castInfo.stints.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}
+            </div>
+          )}
         </div>
         {pinned && (
           <button type="button" onClick={onClose} aria-label="Close" className="ml-auto cursor-pointer self-start p-1 text-muted hover:text-ink">

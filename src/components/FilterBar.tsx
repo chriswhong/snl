@@ -1,9 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Label, Slider, Switch, Toggle, ToggleGroup, Tooltip } from 'radix-ui';
+import { Label, Select, Slider, Switch, Toggle, ToggleGroup, Tooltip } from 'radix-ui';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faBezierCurve,
   faCalendarDays,
+  faCheck,
+  faChevronDown,
+  faGuitar,
   faMagnifyingGlass,
   faMars,
   faPeopleGroup,
@@ -16,7 +19,7 @@ import {
 import type { Filters, GenderFilter, Season } from '../types';
 import type { RoleConfig } from '../roles';
 import SearchBox, { type SearchEntry } from './SearchBox';
-import { ALL_COUNTS, cx } from '../lib';
+import { ALL_COUNTS, GENRES, cx } from '../lib';
 
 interface Props {
   cfg: RoleConfig;
@@ -26,6 +29,7 @@ interface Props {
   entries: SearchEntry[];
   onSelectPerson: (id: string) => void;
   stats: { people: number; stints: number };
+  genreCounts: Map<string, number>;
   dirty: boolean;
   onReset: () => void;
 }
@@ -49,7 +53,7 @@ function Group({ icon, label, extra, children, className }: { icon: typeof faUse
   );
 }
 
-export default function FilterBar({ cfg, filters, onChange, seasons, entries, onSelectPerson, stats, dirty, onReset }: Props) {
+export default function FilterBar({ cfg, filters, onChange, seasons, entries, onSelectPerson, stats, genreCounts, dirty, onReset }: Props) {
   const first = seasons[0];
   const last = seasons.at(-1)!;
   const bySeason = new Map(seasons.map((s) => [s.season, s]));
@@ -136,6 +140,43 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
             })}
           </ToggleGroup.Root>
         </Group>
+
+        {cfg.role === 'guests' && (
+          <Group icon={faGuitar} label="Genre">
+            <Select.Root value={filters.genre || 'any'} onValueChange={(v) => set({ genre: v === 'any' ? '' : v })}>
+              <Select.Trigger
+                aria-label="Genre"
+                className={cx(pill, 'min-w-[150px] justify-between border border-faint data-[placeholder]:text-muted', filters.genre && 'border-ink bg-ink font-semibold text-bg hover:text-bg')}
+              >
+                <Select.Value />
+                <Select.Icon>
+                  <FontAwesomeIcon icon={faChevronDown} className="text-[10px]" />
+                </Select.Icon>
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content position="popper" sideOffset={6} className="z-50 min-w-(--radix-select-trigger-width) rounded-xl border border-faint bg-panel p-1 shadow-[0_12px_40px_rgba(0,0,0,.55)]">
+                  <Select.Viewport>
+                    {[['any', 'Any genre'] as [string, string], ...GENRES]
+                      .filter(([k]) => k === 'any' || genreCounts.get(k))
+                      .map(([k, label]) => (
+                        <Select.Item
+                          key={k}
+                          value={k}
+                          className="relative flex cursor-pointer items-center gap-2 rounded-lg py-1.5 pr-3 pl-7 text-[13px] text-ink outline-none select-none data-highlighted:bg-chip"
+                        >
+                          <Select.ItemIndicator className="absolute left-2.5">
+                            <FontAwesomeIcon icon={faCheck} className="text-[10px] text-gold" />
+                          </Select.ItemIndicator>
+                          <Select.ItemText>{label}</Select.ItemText>
+                          {k !== 'any' && <span className="ml-auto pl-4 text-xs text-muted tabular-nums">{genreCounts.get(k)}</span>}
+                        </Select.Item>
+                      ))}
+                  </Select.Viewport>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
+          </Group>
+        )}
 
         <Group icon={cfg.dutyIcon} label="Double duty">
           <Toggle.Root
