@@ -74,8 +74,38 @@ export function readUrl(first: number, last: number): Filters {
   };
 }
 
-export function writeUrl(f: Filters, first: number, last: number) {
+/** URL-safe slug of a name: "Beyoncé" -> "beyonce", "Simon & Garfunkel" -> "simon-and-garfunkel". */
+export const slugify = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/**
+ * A stable slug per person for ?person= links. Two people with the same name (rare) are told apart
+ * by their Wikidata id: the first, by id order, keeps the plain slug.
+ */
+export function personSlugs(people: Record<string, Person>) {
+  const slugOf = new Map<string, string>();
+  const idOf = new Map<string, string>();
+  for (const id of Object.keys(people).sort()) {
+    const base = slugify(people[id].name) || id.toLowerCase();
+    const slug = idOf.has(base) ? `${base}-${id.toLowerCase()}` : base;
+    slugOf.set(id, slug);
+    idOf.set(slug, id);
+  }
+  return { slugOf, idOf };
+}
+
+/** The ?person= slug the page was opened with, if any. */
+export const readPersonSlug = () => new URLSearchParams(location.search).get('person');
+
+export function writeUrl(f: Filters, first: number, last: number, person?: string | null) {
   const p = new URLSearchParams();
+  if (person) p.set('person', person);
   if (f.gender !== 'all') p.set('g', f.gender);
   if (f.counts.length < 5) p.set('n', [...f.counts].sort().join(''));
   if (f.range[0] !== first || f.range[1] !== last) p.set('s', f.range.join('-'));

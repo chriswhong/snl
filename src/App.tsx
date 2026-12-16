@@ -3,7 +3,7 @@ import { Popover } from 'radix-ui';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMasksTheater, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, CastMember, Episode, Filters, Role, SnlData } from './types';
-import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isFiltering, matches, readUrl, siteRoot, writeUrl } from './lib';
+import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isFiltering, matches, personSlugs, readPersonSlug, readUrl, siteRoot, writeUrl } from './lib';
 import { ROLES, type RoleConfig } from './roles';
 import FilterBar from './components/FilterBar';
 import ViewSwitcher from './components/ViewSwitcher';
@@ -108,7 +108,6 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
 
   // ------------------------------------------------------------ filters (+ URL)
   const [filters, setFilters] = useState<Filters>(() => readUrl(first, last));
-  useEffect(() => writeUrl(filters, first, last), [filters, first, last]);
   const [lo, hi] = filters.range;
   const inRange = (s: number) => s >= lo && s <= hi;
   const filtering = isFiltering(filters);
@@ -177,6 +176,14 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
   const activeKey = pinnedKey ?? hoverKey;
   const active = activeKey ? byKey.get(activeKey)! : null;
   const activeId = active?.id ?? null;
+
+  // URL: filters plus ?person=<slug> while someone is pinned (hover alone doesn't change it).
+  const slugs = useMemo(() => personSlugs(people), [people]);
+  const pinnedId = pinnedKey ? byKey.get(pinnedKey)?.id ?? null : null;
+  useEffect(
+    () => writeUrl(filters, first, last, pinnedId ? slugs.slugOf.get(pinnedId) : null),
+    [filters, first, last, pinnedId, slugs],
+  );
 
   // Radix Popper re-anchors when this ref's object changes identity.
   const anchorRef = useRef<HTMLElement | null>(null);
@@ -290,6 +297,20 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
     if (target.season < lo || target.season > hi) setFilters((f) => ({ ...f, range: [first, last] }));
     requestAnimationFrame(() => pick(target.key));
   }, [pickTick, byPerson, lo, hi, first, last, pick]);
+
+  // Opened with ?person=<slug>: pin their first visible stint, or clear the filters hiding them.
+  const initialSlug = useRef(readPersonSlug());
+  useEffect(() => {
+    const slug = initialSlug.current;
+    if (!slug) return;
+    initialSlug.current = null;
+    const id = slugs.idOf.get(slug);
+    const list = id ? byPerson.get(id) : undefined;
+    if (!id || !list) return; // not in this view
+    const on = list.find((a) => isOn(a) && a.season >= lo && a.season <= hi);
+    if (on) requestAnimationFrame(() => pick(on.key));
+    else selectPerson(id);
+  }, [slugs, byPerson, isOn, lo, hi, pick, selectPerson]);
 
   // Acts per genre (musical guests page), for the genre menu.
   const genreCounts = useMemo(() => {
