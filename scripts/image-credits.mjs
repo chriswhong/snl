@@ -26,6 +26,7 @@ export function fileFromUrl(u) {
   return decodeURIComponent(seg).replace(/_/g, ' ');
 }
 
+const THUMB = 120;
 const FREE = /^(cc0|cc[ -]by(-sa)?([ -]\d|$)|public domain|pd\b|gfdl|fal|free art|attribution|no restrictions|copyrighted free use)/i;
 const text = (html) =>
   html
@@ -50,6 +51,9 @@ export async function addImageCredits(people) {
       action: 'query', format: 'json', formatversion: '2',
       prop: 'imageinfo', iiprop: 'extmetadata|url',
       iiextmetadatafilter: 'Artist|Credit|LicenseShortName|LicenseUrl|Copyrighted|NonFree|AttributionRequired',
+      // Circles show at 32–40px (64px in the card): one 120px thumbnail, sharp on 2–3× screens, ~6 KB.
+      // 120 is one of Wikimedia's standard thumbnail widths; others (e.g. 80) are refused.
+      iiurlwidth: String(THUMB),
       titles: batch.map((f) => `File:${f}`).join('|'),
     }).forEach(([k, v]) => url.searchParams.set(k, v));
     const q = (await (await get(url)).json()).query;
@@ -78,6 +82,8 @@ export async function addImageCredits(people) {
         delete people[id].credit;
         continue;
       }
+      // Same file, resized: Wikimedia returns the original instead when it's already that small.
+      if (ii.thumburl) people[id].img = ii.thumburl;
       people[id].credit = {
         by,
         license: license || 'Public domain',
