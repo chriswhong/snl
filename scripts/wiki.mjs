@@ -1,6 +1,7 @@
 // Shared helpers for talking to Wikipedia / Wikidata politely.
 
-export const UA = 'snl-hosts-viz/1.0 (static site data build; Node fetch)';
+// Wikimedia's User-Agent policy asks for a way to reach the operator: https://meta.wikimedia.org/wiki/User-Agent_policy
+export const UA = 'EverySNL/1.0 (https://snl.chriswhong.com; data build for a static site)';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let last = 0;

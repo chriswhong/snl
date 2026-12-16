@@ -72,7 +72,7 @@ export default function HostCard(props: Props) {
           </span>
         )}
       </div>
-      {p.credit && <PhotoCredit credit={p.credit} className="mt-2 block border-t border-faint pt-2 text-[11px] leading-snug text-muted" />}
+      {p.credit && <PhotoCredit short credit={p.credit} className="mt-2 block border-t border-faint pt-2 text-[11px] leading-snug text-muted" />}
     </div>
   );
 }

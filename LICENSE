@@ -1,0 +1,34 @@
+This repository contains code and data under different licenses.
+
+CODE (everything except public/snl.json): MIT License
+
+Copyright (c) 2026 Chris Whong
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+DATA (public/snl.json): Creative Commons Attribution-ShareAlike 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The data is derived from English Wikipedia (CC BY-SA 4.0; authorship in
+each article's page history) and Wikidata (CC0). Photos are not part of
+this repository: they are loaded from Wikimedia Commons, each under its own
+license, and credited per image in the data file and on /credits/.
+
+"Saturday Night Live" and "SNL" are trademarks of NBCUniversal Media, LLC.
+This project is not affiliated with or endorsed by NBC or NBCUniversal.

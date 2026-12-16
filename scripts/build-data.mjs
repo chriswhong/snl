@@ -257,6 +257,12 @@ for (const ep of episodes) {
     // Host check first: "Desi Arnaz & Desi Arnaz Jr." must not be swallowed by the Jr. link.
     // Full-name matches only: a bare surname is ambiguous ("Ashford & Simpson" isn't O. J.). Use _alsoGuest for those.
     if (hostNames.includes(n)) { textActs.push({ hostMatch: n }); continue; }
+    // A bare surname is safe when _alsoGuest already names that host for this episode ("Tomlin with Howard Shore…").
+    const aliasOf = hosts.find((h) => {
+      const shown = h.r ? display(h.r.title) : h.name;
+      return manualAlsoGuest.has(`${ep.date}|${shown}`) && [h.name, shown].some((x) => norm(x).split(' ').at(-1) === n);
+    });
+    if (aliasOf) continue;
     if (covered.some((c) => c.includes(n) || n.includes(c))) continue;
     textActs.push({ id: personId(null, part) });
   }
@@ -301,6 +307,10 @@ await addGenres(people, episodes.flatMap((e) => e.guests));
 const out = {
   generated: new Date().toISOString(),
   sources: [...PAGES, CAST_PAGE].map((p) => `https://en.wikipedia.org/wiki/${encodeURIComponent(p)}`),
+  license: {
+    data: 'CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Derived from English Wikipedia (CC BY-SA 4.0, see sources) and Wikidata (CC0).',
+    photos: 'Each photo keeps its own license: see people[].credit.',
+  },
   seasons,
   episodes,
   cast,

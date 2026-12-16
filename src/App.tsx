@@ -513,11 +513,20 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
         <a className="underline decoration-muted underline-offset-2" href="https://www.wikidata.org/">
           Wikidata
         </a>{' '}
-        (gender, band membership), Wikimedia Commons (photos, free licenses;{' '}
-        <a className="underline decoration-muted underline-offset-2" href={`${siteRoot()}credits/`}>
-          photo credits
+        (gender, band membership, genres), Wikimedia Commons (photos, each under its own free license). Updated{' '}
+        {fmtDate(data.generated.slice(0, 10))}. Data derived from Wikipedia is shared under{' '}
+        <a className="underline decoration-muted underline-offset-2" href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">
+          CC BY-SA 4.0
         </a>
-        ). Updated {fmtDate(data.generated.slice(0, 10))}.
+        .{' '}
+        <a className="underline decoration-muted underline-offset-2" href={`${siteRoot()}credits/`}>
+          Sources, photo credits &amp; licenses
+        </a>
+        .
+        <p className="mt-2">
+          An unofficial fan project. Not affiliated with or endorsed by NBC, NBCUniversal, Broadway Video or <i>Saturday Night Live</i>.
+          “Saturday Night Live” and “SNL” are trademarks of NBCUniversal Media, LLC.
+        </p>
       </footer>
     </>
   );

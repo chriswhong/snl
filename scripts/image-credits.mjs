@@ -27,7 +27,13 @@ export function fileFromUrl(u) {
 }
 
 const FREE = /^(cc0|cc[ -]by(-sa)?([ -]\d|$)|public domain|pd\b|gfdl|fal|free art|attribution|no restrictions|copyrighted free use)/i;
-const text = (html) => (html ? cheerio.load(`<div>${html}</div>`)('div').text().replace(/\s+/g, ' ').trim() : '');
+const text = (html) =>
+  html
+    ? cheerio.load(`<div>${html}</div>`)('div').text().replace(/\s+/g, ' ')
+        // Commons' {{Unknown|author}} template renders its label twice.
+        .replace(/(Unknown author)(?:\s*Unknown author)+/gi, '$1')
+        .trim()
+    : '';
 
 export async function addImageCredits(people) {
   const files = new Map(); // file -> [person ids]
@@ -63,6 +69,8 @@ export async function addImageCredits(people) {
     const license = text(v('LicenseShortName'));
     const pd = v('Copyrighted') === 'False';
     const ok = ii && v('NonFree') !== 'true' && !/\b(NC|ND)\b/.test(license) && (pd || FREE.test(license));
+    // No author named on the file page: credit links to the file page, the source we got it from.
+    const by = text(v('Artist')) || text(v('Credit')) || 'Unknown author';
     for (const id of ids) {
       if (!ok) {
         rejected.push(`${people[id].name}: ${f} [${ii ? license || 'no license' : 'missing'}]`);
@@ -70,8 +78,6 @@ export async function addImageCredits(people) {
         delete people[id].credit;
         continue;
       }
-      let by = text(v('Artist')) || text(v('Credit')) || 'Unknown author';
-      if (by.length > 90) by = by.slice(0, 87).trimEnd() + '…';
       people[id].credit = {
         by,
         license: license || 'Public domain',

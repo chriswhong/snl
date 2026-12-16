@@ -64,3 +64,11 @@ npm run build   # typecheck + production build to dist/
 `.github/workflows/deploy.yml` runs every Sunday and Monday (and on demand). It refreshes the data, commits it only if the hosts actually changed, then builds and deploys to GitHub Pages. Pushes to `main` also deploy. In the repo, set Settings → Pages → Source to **GitHub Actions**.
 
 URL parameters save the current filters, so you can link to a filtered view, e.g. `?n=5&g=female` for women in the Five-Timers Club, or `?m=1` for hosts who were also the musical guest.
+
+## Licenses & credit
+
+- **Code:** MIT (see `LICENSE`). Bundled open-source dependencies (React, Radix UI, Font Awesome Free, …) are all MIT, 0BSD or CC BY 4.0; the build writes their notices to `dist/third-party-licenses.md`, linked from `/credits/`.
+- **Data (`public/snl.json`):** CC BY-SA 4.0, because it is derived from Wikipedia (CC BY-SA 4.0). Wikidata is CC0. The file carries a `license` field and its `sources`.
+- **Photos:** not redistributed; hotlinked from Wikimedia with author, license and file page shown on each card and on `/credits/`. Images whose license can't be confirmed as free are dropped at build time; where Commons names no author, the credit reads "Unknown author" and links to the file page.
+- **Requests:** the data build identifies itself to Wikimedia with a User-Agent that includes the site URL, per the [Wikimedia User-Agent policy](https://meta.wikimedia.org/wiki/User-Agent_policy).
+- Unofficial fan project, not affiliated with NBC/NBCUniversal. "Saturday Night Live" and "SNL" are trademarks of NBCUniversal Media, LLC.

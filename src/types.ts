@@ -51,6 +51,7 @@ export interface Season {
 export interface SnlData {
   generated: string;
   sources: string[];
+  license?: { data: string; photos: string };
   seasons: Season[];
   episodes: Episode[];
   cast: CastMember[];

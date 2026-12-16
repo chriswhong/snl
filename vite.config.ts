@@ -10,6 +10,9 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   build: {
+    // Minification strips the license headers of bundled packages (React, Radix, Font Awesome…);
+    // this collects them into one file, linked from /credits/.
+    license: { fileName: 'third-party-licenses.md' },
     // One HTML file per view, so each has a real path: /, /musical-guests/, /cast/
     rollupOptions: {
       input: {
