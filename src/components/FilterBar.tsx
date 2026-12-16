@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Label, Select, Slider, Switch, Toggle, ToggleGroup, Tooltip } from 'radix-ui';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -13,6 +13,7 @@ import {
   faRepeat,
   faRotateLeft,
   faStar,
+  faTv,
   faUsers,
   faVenus,
 } from '@fortawesome/free-solid-svg-icons';
@@ -32,28 +33,31 @@ interface Props {
   genreCounts: Map<string, number>;
   dirty: boolean;
   onReset: () => void;
+  /** View switcher, shown next to the title. */
+  nav: ReactNode;
 }
 
 // Literal classes so Tailwind sees them; same colours as the circle rings.
 const TIER_RING: Record<number, string> = { 1: 'border-muted/60', 2: 'border-c2', 3: 'border-c3', 4: 'border-c4', 5: 'border-gold' };
 
 const pill =
-  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] text-muted whitespace-nowrap cursor-pointer outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-gold';
+  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] text-muted whitespace-nowrap cursor-pointer outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-gold';
 
+/** A labelled control, inline: the label sits to the left (text hidden on narrower screens). */
 function Group({ icon, label, extra, children, className }: { icon: typeof faUsers; label: string; extra?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={cx('min-w-0', className)} role="group" aria-label={label}>
-      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-muted">
+    <div className={cx('flex min-w-0 items-center gap-2', className)} role="group" aria-label={label}>
+      <span className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap text-muted" title={label}>
         <FontAwesomeIcon icon={icon} className="text-[11px] opacity-70" />
-        {label}
-        {extra}
-      </div>
+        <span className="max-2xl:sr-only">{label}</span>
+      </span>
       {children}
+      {extra}
     </div>
   );
 }
 
-export default function FilterBar({ cfg, filters, onChange, seasons, entries, onSelectPerson, stats, genreCounts, dirty, onReset }: Props) {
+export default function FilterBar({ cfg, filters, onChange, seasons, entries, onSelectPerson, stats, genreCounts, dirty, onReset, nav }: Props) {
   const first = seasons[0];
   const last = seasons.at(-1)!;
   const bySeason = new Map(seasons.map((s) => [s.season, s]));
@@ -73,6 +77,15 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
     return () => ro.disconnect();
   }, []);
 
+ // Big title at the top of the page; compact once you scroll. Hysteresis (shrink past
+  // 60px, grow back only at the very top) so the height change can't make it flicker.
+  const [compact, setCompact] = useState(() => scrollY > 60);
+  useEffect(() => {
+    const on = () => setCompact((c) => (c ? scrollY > 0 : scrollY > 60));
+    addEventListener('scroll', on, { passive: true });
+    return () => removeEventListener('scroll', on);
+  }, []);
+
   // Single choice: "Any" or exactly N times (5 = five or more). Stored as a counts list for the URL.
   const countValue = filters.counts.length === 5 ? 'any' : filters.counts[0];
   const onCount = (v: string) => v && set({ counts: v === 'any' ? ALL_COUNTS : [v] });
@@ -80,7 +93,43 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
 
   return (
     <div ref={barRef} className="sticky top-0 z-20 border-b border-faint bg-bg/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1800px] flex-wrap items-end gap-x-7 gap-y-3.5 px-6 pt-3.5 pb-2.5">
+      {/* Title row: title, view switcher, totals + reset */}
+      <div className={cx('mx-auto flex max-w-[1800px] flex-wrap items-end gap-x-5 gap-y-2 px-6 transition-[padding] duration-200', compact ? 'pt-2 pb-2' : 'pt-6 pb-3')}>
+        <div className="min-w-0">
+          {!compact && (
+            <p className="mb-1.5 flex items-center gap-2 text-xs font-bold text-gold">
+              <FontAwesomeIcon icon={faTv} className="text-[11px]" /> Live from New York
+            </p>
+          )}
+          <h1
+            className={cx(
+              'leading-none font-extrabold tracking-[-0.02em] transition-[font-size] duration-200',
+              compact ? 'text-[19px]' : 'text-[clamp(26px,3.4vw,42px)]',
+            )}
+          >
+            Every <em className="font-serif font-normal tracking-[-0.01em]">Saturday Night Live</em> {cfg.titleTail}
+          </h1>
+        </div>
+        {nav}
+        <div className="ml-auto flex items-center gap-3 text-[13px] text-muted" aria-live="polite">
+          <span>
+            <b className="font-semibold text-ink">{stats.people.toLocaleString()}</b> {stats.people === 1 ? cfg.noun : cfg.nounPlural} ·{' '}
+            <b className="font-semibold text-ink">{stats.stints.toLocaleString()}</b> {cfg.role === 'hosts' ? 'hosting stints' : cfg.role === 'cast' ? 'seasons' : 'performances'}
+          </span>
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={!dirty}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-faint px-2.5 py-1 text-[12.5px] text-ink transition-colors hover:border-ink disabled:cursor-default disabled:border-transparent disabled:text-faint"
+          >
+            <FontAwesomeIcon icon={faRotateLeft} className="text-[11px]" />
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Filters: one compact row (wraps on narrow screens) */}
+      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-5 gap-y-2 px-6 pb-2.5">
         <Group icon={faUsers} label={cfg.role === 'hosts' ? 'Host' : 'Act'}>
           <ToggleGroup.Root
             type="single"
@@ -192,9 +241,9 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
         <Group
           icon={faCalendarDays}
           label="Seasons"
-          className="flex-[1_1_220px]"
+          className="flex-[0_1_340px]"
           extra={
-            <output className="ml-1 font-semibold text-ink">
+            <output className="text-xs font-semibold whitespace-nowrap text-ink">
               {lo === hi
                 ? `${lo} (${bySeason.get(lo)!.years})`
                 : `${lo}–${hi} (${bySeason.get(lo)!.start}–${endYear(bySeason.get(hi)!)})`}
@@ -208,7 +257,7 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
             step={1}
             minStepsBetweenThumbs={0}
             onValueChange={(v) => set({ range: [v[0], v[1]] })}
-            className="relative flex h-[30px] touch-none items-center select-none"
+            className="relative flex h-[26px] min-w-[120px] flex-1 touch-none items-center select-none"
           >
             <Slider.Track className="relative h-1 grow rounded-full bg-faint">
               <Slider.Range className="absolute h-full rounded-full bg-ink" />
@@ -217,7 +266,7 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
               <Slider.Thumb
                 key={l}
                 aria-label={l}
-                className="block size-[18px] cursor-grab rounded-full border-[3px] border-bg bg-ink shadow-[0_0_0_1px_var(--color-ink)] outline-none focus-visible:shadow-[0_0_0_2px_var(--color-gold)] active:cursor-grabbing"
+                className="block size-4 cursor-grab rounded-full border-[3px] border-bg bg-ink shadow-[0_0_0_1px_var(--color-ink)] outline-none focus-visible:shadow-[0_0_0_2px_var(--color-gold)] active:cursor-grabbing"
               />
             ))}
           </Slider.Root>
@@ -237,35 +286,13 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
               </Switch.Root>
               <Label.Root htmlFor="lines" className="flex cursor-pointer items-center gap-1.5 text-[13px] text-muted">
                 <FontAwesomeIcon icon={faBezierCurve} className="text-[11px]" />
-                Lines
+                <span className="text-xs">Lines</span>
               </Label.Root>
             </div>}
           </div>
         </Group>
       </div>
 
-      {/* Totals + reset live in the sticky bar so they never scroll away. */}
-      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-1 px-6 pb-2.5 text-[13px] text-muted" aria-live="polite">
-        <span>
-          <b className="font-semibold text-ink">{stats.people.toLocaleString()}</b> {stats.people === 1 ? cfg.noun : cfg.nounPlural} ·{' '}
-          <b className="font-semibold text-ink">{stats.stints.toLocaleString()}</b> {cfg.role === 'hosts' ? 'hosting stints' : 'performances'} shown
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <i className="inline-grid size-3.5 place-items-center rounded-full bg-ink text-bg">
-            <FontAwesomeIcon icon={cfg.dutyIcon} className="text-[7px]" />
-          </i>
-          {cfg.dutyShort.toLowerCase()}
-        </span>
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={!dirty}
-          className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-faint px-3 py-1 text-[13px] text-ink transition-colors hover:border-ink disabled:cursor-default disabled:border-transparent disabled:text-faint"
-        >
-          <FontAwesomeIcon icon={faRotateLeft} className="text-[11px]" />
-          Reset filters
-        </button>
-      </div>
     </div>
   );
 }

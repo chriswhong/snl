@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Popover } from 'radix-ui';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faMasksTheater, faSpinner, faTv } from '@fortawesome/free-solid-svg-icons';
+import { faMasksTheater, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, CastMember, Episode, Filters, Role, SnlData } from './types';
 import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isFiltering, matches, readUrl, siteRoot, writeUrl } from './lib';
 import { ROLE_ORDER, ROLES, type RoleConfig } from './roles';
@@ -40,7 +40,7 @@ export default function App({ role }: { role: Role }) {
 function Nav({ cfg }: { cfg: RoleConfig }) {
   const root = siteRoot();
   return (
-    <nav aria-label="Views" className="mb-6 inline-flex rounded-full border border-faint p-0.5 text-[13px]">
+    <nav aria-label="Views" className="inline-flex shrink-0 rounded-full border border-faint p-0.5 text-[12.5px]">
       {ROLE_ORDER.map((r) => {
         const here = r === cfg.role;
         const R = ROLES[r];
@@ -51,8 +51,8 @@ function Nav({ cfg }: { cfg: RoleConfig }) {
             aria-current={here ? 'page' : undefined}
             className={
               here
-                ? 'inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 font-semibold text-bg'
-                : 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-muted hover:text-ink'
+                ? 'inline-flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 font-semibold text-bg'
+                : 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-muted hover:text-ink'
             }
           >
             <FontAwesomeIcon icon={R.tabIcon} className="text-[11px]" />
@@ -324,15 +324,21 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
 
   return (
     <>
-      <header className="mx-auto max-w-[1800px] px-6 pt-8 pb-5">
-        <Nav cfg={cfg} />
-        <p className="mb-1.5 flex items-center gap-2 font-bold text-gold">
-          <FontAwesomeIcon icon={faTv} className="text-sm" /> Live from New York
-        </p>
-        <h1 className="text-[clamp(34px,6vw,58px)] leading-none font-extrabold tracking-[-0.02em]">
-          Every <em className="font-serif font-normal tracking-[-0.01em]">Saturday Night Live</em> {cfg.titleTail}
-        </h1>
-        <p className="mt-3.5 max-w-[66ch] text-base text-muted">
+
+      <FilterBar
+        cfg={cfg}
+        filters={filters}
+        onChange={setFilters}
+        seasons={seasons}
+        entries={searchEntries}
+        onSelectPerson={selectPerson}
+        stats={stats}
+        genreCounts={genreCounts}
+        dirty={isDirty(filters, first, last)}
+        onReset={() => setFilters(defaultFilters(first, last, filters.lines))}
+        nav={<Nav cfg={cfg} />}
+      />
+      <p className="mx-auto max-w-[1800px] px-6 pt-3 text-[13px] leading-snug text-muted"><span className="block max-w-[110ch]">
           {cfg.dek(counts.size, episodes.length, seasons.length)}{' '}
           {role === 'cast' ? (
             <>A hollow dot marks each season a cast member hosted the show.</>
@@ -346,21 +352,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
               )}
             </>
           )}
-        </p>
-      </header>
-
-      <FilterBar
-        cfg={cfg}
-        filters={filters}
-        onChange={setFilters}
-        seasons={seasons}
-        entries={searchEntries}
-        onSelectPerson={selectPerson}
-        stats={stats}
-        genreCounts={genreCounts}
-        dirty={isDirty(filters, first, last)}
-        onReset={() => setFilters(defaultFilters(first, last, filters.lines))}
-      />
+        </span></p>
 
       {/* Grid + sticky minimap sidebar side by side, so the map never covers the grid. */}
       <div className="mx-auto flex max-w-[1800px] items-start gap-6 px-6">

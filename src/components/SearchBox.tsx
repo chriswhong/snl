@@ -84,7 +84,7 @@ export default function SearchBox({ value, entries, noun, dutyIcon, onChange, on
                 else onChange('');
               }
             }}
-            className="w-[180px] rounded-full border border-faint bg-panel py-1.5 pr-7 pl-8 text-[13px] text-ink outline-none placeholder:text-muted focus:border-ink"
+            className="w-[170px] rounded-full border border-faint bg-panel py-1 pr-7 pl-8 text-[12.5px] text-ink outline-none placeholder:text-muted focus:border-ink"
           />
           {value && (
             <button
