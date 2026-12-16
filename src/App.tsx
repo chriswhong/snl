@@ -1,0 +1,516 @@
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Popover } from 'radix-ui';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faSpinner, faTv } from '@fortawesome/free-solid-svg-icons';
+import type { Appearance, CastMember, Episode, Filters, Role, SnlData } from './types';
+import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isFiltering, matches, readUrl, siteRoot, writeUrl } from './lib';
+import { ROLE_ORDER, ROLES, type RoleConfig } from './roles';
+import FilterBar from './components/FilterBar';
+import HostCircle from './components/HostCircle';
+import HostCard from './components/HostCard';
+import Links, { ActiveLinks, curve, type LinkPath } from './components/Links';
+import Minimap from './components/Minimap';
+import { CastChart } from './components/CastChart';
+
+export default function App({ role }: { role: Role }) {
+  const cfg = ROLES[role];
+  const [data, setData] = useState<SnlData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    fetch(`${siteRoot()}snl.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
+      .then((d: SnlData) => {
+        // Data built before musical guests were added has no `guests` arrays.
+        if (!Array.isArray(d.episodes?.[0]?.guests) || !Array.isArray(d.cast)) throw new Error('data file is out of date');
+        setData(d);
+      })
+      .catch((e) => setError(String(e)));
+  }, []);
+
+  if (error) return <p className="p-10 text-muted">Couldn't load the data ({error}). Run <code>npm run data</code>.</p>;
+  if (!data)
+    return (
+      <p className="p-10 text-muted">
+        <FontAwesomeIcon icon={faSpinner} spin className="mr-2" /> Loading {cfg.nounPlural}…
+      </p>
+    );
+  return <Viz data={data} cfg={cfg} />;
+}
+
+function Nav({ cfg }: { cfg: RoleConfig }) {
+  const root = siteRoot();
+  return (
+    <nav aria-label="Views" className="mb-6 inline-flex rounded-full border border-faint p-0.5 text-[13px]">
+      {ROLE_ORDER.map((r) => {
+        const here = r === cfg.role;
+        const R = ROLES[r];
+        return (
+          <a
+            key={r}
+            href={`${root}${R.path}`}
+            aria-current={here ? 'page' : undefined}
+            className={
+              here
+                ? 'inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 font-semibold text-bg'
+                : 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-muted hover:text-ink'
+            }
+          >
+            <FontAwesomeIcon icon={R.tabIcon} className="text-[11px]" />
+            {R.tab}
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
+  const { seasons, episodes, people } = data;
+  const role = cfg.role;
+  const first = seasons[0].season;
+  const last = seasons.at(-1)!.season;
+
+  // ------------------------------------------------------------ derived structure (for this page's role)
+  const { bySeason, byPerson, byKey, counts, dutyCounts, castById, hostedBy } = useMemo(() => {
+    const bySeason = new Map<number, Appearance[]>(seasons.map((s) => [s.season, []]));
+    const byPerson = new Map<string, Appearance[]>();
+    const byKey = new Map<string, Appearance>();
+    const counts = new Map<string, number>();
+    const dutyCounts = new Map<string, number>();
+    const add = (app: Appearance) => {
+      bySeason.get(app.season)?.push(app);
+      byKey.set(app.key, app);
+      if (app.id) (byPerson.get(app.id) ?? byPerson.set(app.id, []).get(app.id)!).push(app);
+    };
+    const hostedBy = new Map<string, Episode[]>();
+    for (const ep of episodes) for (const h of ep.hosts) (hostedBy.get(h) ?? hostedBy.set(h, []).get(h)!).push(ep);
+    const castById = new Map<string, CastMember>();
+
+    if (role === 'cast') {
+      // One appearance per season in the cast (drawn by CastChart as a tenure line).
+      for (const c of data.cast) {
+        castById.set(c.id, c);
+        counts.set(c.id, c.stints.reduce((n, [a, b]) => n + b - a + 1, 0));
+        const hosted = hostedBy.get(c.id)?.length ?? 0;
+        if (hosted) dutyCounts.set(c.id, hosted);
+        c.stints.forEach(([a, b], si) => {
+          for (let season = a; season <= b; season++) {
+            add({ key: `c:${c.id}:${season}`, id: c.id, season, duty: hosted ? c.id : undefined });
+          }
+        });
+      }
+      for (const list of byPerson.values()) {
+        list.sort((x, y) => x.season - y.season);
+        if (list.at(-1)!.duty) list.at(-1)!.badge = true; // badge once, on the last season
+      }
+    } else {
+      episodes.forEach((ep, i) => {
+        const ids = ep[role].length ? ep[role] : [null];
+        for (const id of ids) {
+          const pair = id ? ep.duty?.find((d) => (role === 'hosts' ? d[0] : d[1]) === id) : undefined;
+          add({ key: `${i}:${id ?? '-'}`, id, season: ep.season, ep, duty: pair ? (role === 'hosts' ? pair[1] : pair[0]) : undefined, badge: !!pair });
+          if (!id) continue;
+          counts.set(id, (counts.get(id) ?? 0) + 1);
+          if (pair) dutyCounts.set(id, (dutyCounts.get(id) ?? 0) + 1);
+        }
+      });
+    }
+    return { bySeason, byPerson, byKey, counts, dutyCounts, castById, hostedBy };
+  }, [episodes, seasons, data.cast, role]);
+  const countOf = useCallback((id: string) => counts.get(id) ?? 0, [counts]);
+
+  // ------------------------------------------------------------ filters (+ URL)
+  const [filters, setFilters] = useState<Filters>(() => readUrl(first, last));
+  useEffect(() => writeUrl(filters, first, last), [filters, first, last]);
+  const [lo, hi] = filters.range;
+  const inRange = (s: number) => s >= lo && s <= hi;
+  const filtering = isFiltering(filters);
+
+  const matching = useMemo(() => {
+    const m = new Set<string>();
+    for (const [id, n] of counts) if (matches(people[id], n, filters, cfg.tierOf)) m.add(id);
+    return m;
+  }, [people, counts, filters, cfg]);
+  // Per stint: the person matches, and (if asked) they also did the other job that night.
+  const isOn = useCallback((a: Appearance) => !!a.id && matching.has(a.id) && (!filters.duty || !!a.duty), [matching, filters.duty]);
+
+  const stats = useMemo(() => {
+    const ids = new Set<string>();
+    let stints = 0;
+    for (const [id, list] of byPerson) {
+      for (const a of list) if (isOn(a) && a.season >= lo && a.season <= hi) { ids.add(id); stints++; }
+    }
+    return { people: ids.size, stints };
+  }, [byPerson, isOn, lo, hi]);
+
+  // ------------------------------------------------------------ connecting lines
+  const chartRef = useRef<HTMLDivElement>(null);
+  const seasonsRef = useRef<HTMLDivElement>(null);
+  const els = useRef(new Map<string, HTMLElement>());
+  const register = useCallback((key: string, el: HTMLElement | null) => {
+    if (el) els.current.set(key, el);
+    else els.current.delete(key);
+  }, []);
+
+  const [layoutTick, setLayoutTick] = useState(0);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => setLayoutTick((t) => t + 1));
+    ro.observe(seasonsRef.current!);
+    return () => ro.disconnect();
+  }, []);
+
+  const [lines, setLines] = useState<{ paths: LinkPath[]; w: number; h: number }>({ paths: [], w: 0, h: 0 });
+  const [gridCols, setGridCols] = useState(10);
+  useLayoutEffect(() => {
+    const chart = chartRef.current!;
+    const box = chart.getBoundingClientRect();
+    const gridEl = chart.querySelector<HTMLElement>('section:not([hidden]) .grid');
+    const grid = gridEl?.getBoundingClientRect();
+    if (gridEl) setGridCols(getComputedStyle(gridEl).gridTemplateColumns.split(' ').length);
+    const midX = grid ? grid.left + grid.width / 2 - box.left : box.width / 2;
+    const paths: LinkPath[] = [];
+    if (role !== 'cast') for (const [id, list] of byPerson) {
+      if (list.length < 2 || !matching.has(id)) continue;
+      const vis = list.filter((a) => isOn(a) && a.season >= lo && a.season <= hi);
+      const pts = vis.map((a) => {
+        const r = els.current.get(a.key)!.getBoundingClientRect();
+        return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+      });
+      const t = cfg.tierOf(countOf(id));
+      for (let i = 1; i < pts.length; i++) {
+        paths.push({ id, d: curve(pts[i - 1], pts[i], midX), tier: t });
+      }
+    }
+    setLines({ paths, w: box.width, h: box.height });
+  }, [byPerson, matching, isOn, lo, hi, layoutTick, countOf, cfg, role]);
+
+  // ------------------------------------------------------------ hover / pin
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const [pinnedKey, setPinnedKey] = useState<string | null>(null);
+  const activeKey = pinnedKey ?? hoverKey;
+  const active = activeKey ? byKey.get(activeKey)! : null;
+  const activeId = active?.id ?? null;
+
+  // Radix Popper re-anchors when this ref's object changes identity.
+  const anchorRef = useRef<HTMLElement | null>(null);
+  anchorRef.current = activeKey ? els.current.get(activeKey) ?? null : null;
+
+  const leaveTimer = useRef(0);
+  const leavePending = useRef(false);
+  // Grayed-out (filtered-out) items don't respond to hover, focus or click.
+  const keyFrom = (t: EventTarget | null) => {
+    const el = t instanceof Element ? t.closest<HTMLElement | SVGElement>('[data-key]') : null;
+    return el && !el.hasAttribute('data-off') ? el.dataset.key ?? null : null;
+  };
+  // A filter change that grays out the pinned/hovered person drops the highlight.
+  useEffect(() => {
+    if (pinnedKey && !isOn(byKey.get(pinnedKey)!)) setPinnedKey(null);
+    if (hoverKey && !isOn(byKey.get(hoverKey)!)) setHoverKey(null);
+  }, [isOn, byKey, pinnedKey, hoverKey]);
+  const enter = (key: string | null) => {
+    if (!key) return;
+    clearTimeout(leaveTimer.current);
+    leavePending.current = false;
+    setHoverKey(key);
+  };
+  const leave = () => {
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = window.setTimeout(() => setHoverKey(null), 90);
+  };
+  // Safety net for missed pointerout events: a fast move can skip them (e.g. when the
+  // hovered cast line is re-ordered to the top of the SVG, or the pointer lands on the
+  // card's wrapper). While hovering (not pinned), any move over something that isn't a
+  // highlightable item clears the highlight.
+  useEffect(() => {
+    if (!hoverKey || pinnedKey) return;
+    const onMove = (e: PointerEvent) => {
+      const k = keyFrom(e.target);
+      if (k) {
+        if (k !== hoverKey) enter(k);
+        else {
+          clearTimeout(leaveTimer.current);
+          leavePending.current = false;
+        }
+      } else if (!leavePending.current) {
+        // Don't keep pushing the timer back while the pointer is still moving.
+        leavePending.current = true;
+        leaveTimer.current = window.setTimeout(() => {
+          leavePending.current = false;
+          setHoverKey(null);
+        }, 90);
+      }
+    };
+    const onLeaveWindow = () => leave();
+    addEventListener('pointermove', onMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeaveWindow);
+    return () => {
+      removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('pointerleave', onLeaveWindow);
+    };
+  });
+
+  // ------------------------------------------------------------ minimap support
+  const sectionEls = useRef(new Map<number, HTMLElement>());
+  const [visible, setVisible] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    const measure = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        let a = 0, b = 0;
+        for (const [s, el] of sectionEls.current) {
+          if (el.hidden) continue;
+          const r = el.getBoundingClientRect();
+          if (r.bottom > 0 && r.top < innerHeight) { a ||= s; b = s; }
+        }
+        setVisible(a ? [a, b] : null);
+      });
+    };
+    measure();
+    addEventListener('scroll', measure, { passive: true });
+    addEventListener('resize', measure);
+    return () => { removeEventListener('scroll', measure); removeEventListener('resize', measure); cancelAnimationFrame(raf); };
+  }, [lo, hi, layoutTick]);
+
+  const scrollToSeason = useCallback((s: number, smooth: boolean) => {
+    sectionEls.current.get(s)?.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+  }, []);
+  const pick = useCallback((key: string) => {
+    els.current.get(key)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    clearTimeout(leaveTimer.current);
+    setPinnedKey(key);
+    setHoverKey(key);
+  }, []);
+
+  // Autocomplete pick: filter to that name, then jump to their first stint in range.
+  const pendingPick = useRef<string | null>(null);
+  const [pickTick, setPickTick] = useState(0);
+  const selectPerson = useCallback(
+    (id: string) => {
+      // Clear filters that could hide the person you just asked for.
+      setFilters((f) => ({ ...f, q: people[id].name, gender: 'all', counts: ALL_COUNTS, duty: false }));
+      pendingPick.current = id;
+      setPickTick((t) => t + 1);
+    },
+    [people],
+  );
+  useEffect(() => {
+    const id = pendingPick.current;
+    if (!id) return;
+    pendingPick.current = null;
+    const list = byPerson.get(id)!;
+    const target = list.find((a) => a.season >= lo && a.season <= hi) ?? list[0];
+    if (target.season < lo || target.season > hi) setFilters((f) => ({ ...f, range: [first, last] }));
+    requestAnimationFrame(() => pick(target.key));
+  }, [pickTick, byPerson, lo, hi, first, last, pick]);
+
+  const searchEntries = useMemo(
+    () => [...counts].map(([id, count]) => ({ id, p: people[id], count, duty: dutyCounts.get(id) ?? 0 })),
+    [counts, dutyCounts, people],
+  );
+
+  // Decade dividers go before the first *visible* season of each decade.
+  let lastDecade = 0;
+
+  return (
+    <>
+      <header className="mx-auto max-w-[1800px] px-6 pt-8 pb-5">
+        <Nav cfg={cfg} />
+        <p className="mb-1.5 flex items-center gap-2 font-bold text-gold">
+          <FontAwesomeIcon icon={faTv} className="text-sm" /> Live from New York
+        </p>
+        <h1 className="text-[clamp(34px,6vw,58px)] leading-none font-extrabold tracking-[-0.02em]">
+          Every <em className="font-serif font-normal tracking-[-0.01em]">Saturday Night Live</em> {cfg.titleTail}
+        </h1>
+        <p className="mt-3.5 max-w-[66ch] text-base text-muted">
+          {cfg.dek(counts.size, episodes.length, seasons.length)}{' '}
+          {role === 'cast' ? (
+            <>A hollow dot marks each season a cast member hosted the show.</>
+          ) : (
+            <>
+              The <FontAwesomeIcon icon={cfg.dutyIcon} className="text-[13px] text-ink" /> badge marks {cfg.dutySentence}.
+            </>
+          )}
+        </p>
+      </header>
+
+      <FilterBar
+        cfg={cfg}
+        filters={filters}
+        onChange={setFilters}
+        seasons={seasons}
+        entries={searchEntries}
+        onSelectPerson={selectPerson}
+        stats={stats}
+        dirty={isDirty(filters, first, last)}
+        onReset={() => setFilters(defaultFilters(first, last, filters.lines))}
+      />
+
+      {/* Grid + sticky minimap sidebar side by side, so the map never covers the grid. */}
+      <div className="mx-auto flex max-w-[1800px] items-start gap-6 px-6">
+      <Popover.Root
+        open={!!active?.id}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPinnedKey(null);
+            setHoverKey(null);
+          }
+        }}
+      >
+        <Popover.Anchor virtualRef={anchorRef as RefObject<HTMLElement>} />
+        <main ref={chartRef} data-focus={activeId ? '' : undefined} className="chart relative min-w-0 flex-1 pt-4 pb-10">
+          <Links paths={lines.paths} activeId={activeId} width={lines.w} height={lines.h} hidden={!filters.lines} />
+          <ActiveLinks paths={lines.paths} activeId={activeId} width={lines.w} height={lines.h} />
+          <div
+            ref={seasonsRef}
+            className="relative"
+            onPointerOver={(e) => !pinnedKey && enter(keyFrom(e.target))}
+            onPointerOut={(e) => {
+              if (!pinnedKey && keyFrom(e.target) !== keyFrom(e.relatedTarget)) leave();
+            }}
+            onFocus={(e) => !pinnedKey && enter(keyFrom(e.target))}
+            onClick={(e) => {
+              const key = keyFrom(e.target);
+              if (!key) return;
+              setPinnedKey((k) => (k === key ? null : key));
+              setHoverKey(key);
+            }}
+          >
+            {role === 'cast' ? (
+              <CastChart
+                cast={data.cast}
+                seasons={seasons}
+                people={people}
+                range={filters.range}
+                countOf={countOf}
+                tierOf={cfg.tierOf}
+                isMatch={(id) => matching.has(id) && (!filters.duty || dutyCounts.has(id))}
+                hostedSeasons={(id) => (hostedBy.get(id) ?? []).map((ep) => ep.season)}
+                activeId={activeId}
+                register={register}
+              />
+            ) : seasons.map((s) => {
+              const shown = inRange(s.season);
+              const decade = decadeOf(s.start);
+              const divider = shown && decade !== lastDecade;
+              if (shown) lastDecade = decade;
+              return (
+                <Fragment key={s.season}>
+                  {divider && (
+                    <div className="flex items-center gap-3 pt-6 pb-2 first:pt-0" role="separator" aria-label={`${decade}s`}>
+                      <span className="font-serif text-xl italic text-gold">{decade}s</span>
+                      <span className="h-px flex-1 bg-gradient-to-r from-gold/60 to-transparent" />
+                    </div>
+                  )}
+                  <section
+                    ref={(el) => {
+                      if (el) sectionEls.current.set(s.season, el);
+                      else sectionEls.current.delete(s.season);
+                    }}
+                    hidden={!shown}
+                    className={`grid scroll-mt-[calc(var(--bar-h,120px)+8px)] grid-cols-[var(--label)_1fr] py-2.5 ${divider ? '' : 'border-t border-rule'}`}
+                  >
+                    <div className="pt-1">
+                      <b className="block text-[22px] leading-none font-extrabold tracking-[-0.02em] max-[760px]:text-[17px]">{s.season}</b>
+                      <span className="text-xs text-muted">{s.years}</span>
+                    </div>
+                    <div
+                      className="grid grid-cols-[repeat(auto-fill,var(--cell))] gap-(--gap)"
+                    >
+                      {bySeason.get(s.season)!.map((a) => (
+                        <HostCircle
+                          key={a.key}
+                          app={a}
+                          person={a.id ? people[a.id] : null}
+                          count={a.id ? countOf(a.id) : 0}
+                          noun={cfg.noun}
+                          dutyIcon={cfg.dutyIcon}
+                          dutyLabel={cfg.dutyShort}
+                          off={a.id ? !isOn(a) : filtering}
+                          hi={!!a.id && a.id === activeId}
+                          register={register}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                </Fragment>
+              );
+            })}
+          </div>
+        </main>
+        <Popover.Portal>
+          <Popover.Content
+            side="right"
+            align="center"
+            sideOffset={14}
+            collisionPadding={8}
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            onFocusOutside={(e) => e.preventDefault()}
+            onInteractOutside={(e) => {
+              // Clicking the pinned circle again is handled by its own click (unpin).
+              if (keyFrom(e.target) === pinnedKey) e.preventDefault();
+            }}
+            className={`z-50 rounded-xl border border-faint bg-panel p-3.5 shadow-[0_12px_40px_rgba(0,0,0,.55)] outline-none ${pinnedKey ? '' : 'pointer-events-none'}`}
+          >
+            {active?.id && (
+              <HostCard
+                cfg={cfg}
+                app={active}
+                people={people}
+                count={countOf(active.id)}
+                dutyCount={dutyCounts.get(active.id) ?? 0}
+                castInfo={castById.get(active.id)}
+                hosted={hostedBy.get(active.id) ?? []}
+                seasonYears={(n: number) => seasons.find((x) => x.season === n)?.years ?? ''}
+                stints={byPerson.get(active.id)!}
+                pinned={!!pinnedKey}
+                onClose={() => {
+                  setPinnedKey(null);
+                  setHoverKey(null);
+                }}
+              />
+            )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+
+      {role !== 'cast' && <Minimap
+        seasons={seasons}
+        bySeason={bySeason}
+        byPerson={byPerson}
+        people={people}
+        countOf={countOf}
+        isOn={isOn}
+        range={filters.range}
+        activeId={activeId}
+        activeKey={activeKey}
+        visible={visible}
+        onSeason={scrollToSeason}
+        onPick={pick}
+        cols={gridCols}
+      />}
+      </div>
+
+      <footer className="mx-auto max-w-[1800px] border-t border-faint px-6 pt-6 pb-16 text-xs text-muted">
+        Data:{' '}
+        <a className="underline decoration-muted underline-offset-2" href="https://en.wikipedia.org/wiki/Lists_of_Saturday_Night_Live_episodes">
+          Wikipedia episode lists
+        </a>{' '}
+        and{' '}
+        <a className="underline decoration-muted underline-offset-2" href="https://en.wikipedia.org/wiki/List_of_Saturday_Night_Live_cast_members">
+          cast list
+        </a>{' '}
+        (hosts, musical guests, cast),{' '}
+        <a className="underline decoration-muted underline-offset-2" href="https://www.wikidata.org/">
+          Wikidata
+        </a>{' '}
+        (gender, band membership), Wikimedia Commons (photos, free licenses;{' '}
+        <a className="underline decoration-muted underline-offset-2" href={`${siteRoot()}credits/`}>
+          photo credits
+        </a>
+        ). Updated {fmtDate(data.generated.slice(0, 10))}.
+      </footer>
+    </>
+  );
+}

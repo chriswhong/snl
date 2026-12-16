@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0f0e0d;
+  --color-panel: #191715;
+  --color-chip: #2a2623;
+  --color-ink: #f3ede4;
+  --color-muted: #9a928a;
+  --color-faint: #3a3531;
+  --color-rule: #221f1c;
+  --color-gold: #e7b343;
+  --color-c4: #d9774b;
+  --color-c3: #b78fd0;
+  --color-c2: #6fa7c9;
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+}
+
+/* Grid geometry: rows fill the available width (auto-fill). */
+:root {
+  --cell: 40px;
+  --gap: 7px;
+  --label: 84px;
+  color-scheme: dark;
+}
+@media (max-width: 760px) {
+  :root {
+    --label: 50px;
+    --gap: 5px;
+    --cell: 32px;
+  }
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Focus mode: while a host is hovered or pinned, everyone else steps back.
+   Kept as plain CSS because these states interact (focus x hi x off). */
+.chart[data-focus] .host:not([data-hi]):not([data-off]) { opacity: .35; }
+.chart[data-focus] .host[data-off]:not([data-hi]) { opacity: .06; }
+.chart[data-focus] .link:not(.on) { opacity: .06; }
+.link.on { opacity: 1; stroke-width: 2.2; }

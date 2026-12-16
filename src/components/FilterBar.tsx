@@ -1,0 +1,230 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Label, Slider, Switch, Toggle, ToggleGroup, Tooltip } from 'radix-ui';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  faBezierCurve,
+  faCalendarDays,
+  faMagnifyingGlass,
+  faMars,
+  faPeopleGroup,
+  faRepeat,
+  faRotateLeft,
+  faStar,
+  faUsers,
+  faVenus,
+} from '@fortawesome/free-solid-svg-icons';
+import type { Filters, GenderFilter, Season } from '../types';
+import type { RoleConfig } from '../roles';
+import SearchBox, { type SearchEntry } from './SearchBox';
+import { ALL_COUNTS, cx } from '../lib';
+
+interface Props {
+  cfg: RoleConfig;
+  filters: Filters;
+  onChange: (f: Filters) => void;
+  seasons: Season[];
+  entries: SearchEntry[];
+  onSelectPerson: (id: string) => void;
+  stats: { people: number; stints: number };
+  dirty: boolean;
+  onReset: () => void;
+}
+
+// Literal classes so Tailwind sees them; same colours as the circle rings.
+const TIER_RING: Record<number, string> = { 1: 'border-muted/60', 2: 'border-c2', 3: 'border-c3', 4: 'border-c4', 5: 'border-gold' };
+
+const pill =
+  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] text-muted whitespace-nowrap cursor-pointer outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-gold';
+
+function Group({ icon, label, extra, children, className }: { icon: typeof faUsers; label: string; extra?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <div className={cx('min-w-0', className)} role="group" aria-label={label}>
+      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-muted">
+        <FontAwesomeIcon icon={icon} className="text-[11px] opacity-70" />
+        {label}
+        {extra}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export default function FilterBar({ cfg, filters, onChange, seasons, entries, onSelectPerson, stats, dirty, onReset }: Props) {
+  const first = seasons[0];
+  const last = seasons.at(-1)!;
+  const bySeason = new Map(seasons.map((s) => [s.season, s]));
+  const [lo, hi] = filters.range;
+  const endYear = (s: Season) => (s.years.includes('–') ? s.start + 1 : s.start);
+  const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
+
+  // Publish the bar's height (it wraps on narrow screens) for the sticky sidebar and scroll targets.
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = barRef.current!;
+    const ro = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--bar-h', `${el.offsetHeight}px`);
+      dispatchEvent(new Event('bar-resize'));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Single choice: "Any" or exactly N times (5 = five or more). Stored as a counts list for the URL.
+  const countValue = filters.counts.length === 5 ? 'any' : filters.counts[0];
+  const onCount = (v: string) => v && set({ counts: v === 'any' ? ALL_COUNTS : [v] });
+
+
+  return (
+    <div ref={barRef} className="sticky top-0 z-20 border-b border-faint bg-bg/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1800px] flex-wrap items-end gap-x-7 gap-y-3.5 px-6 pt-3.5 pb-2.5">
+        <Group icon={faUsers} label={cfg.role === 'hosts' ? 'Host' : 'Act'}>
+          <ToggleGroup.Root
+            type="single"
+            value={filters.gender}
+            onValueChange={(v) => v && set({ gender: v as GenderFilter })}
+            className="inline-flex rounded-full border border-faint p-0.5"
+          >
+            {(
+              [
+                ['all', 'All', null],
+                ['female', 'Women', faVenus],
+                ['male', 'Men', faMars],
+                ['other', 'Groups & other', faPeopleGroup],
+              ] as const
+            ).map(([v, text, icon]) => (
+              <ToggleGroup.Item key={v} value={v} className={cx(pill, 'data-[state=on]:bg-ink data-[state=on]:font-semibold data-[state=on]:text-bg')}>
+                {icon && <FontAwesomeIcon icon={icon} className="text-[11px]" />}
+                {text}
+              </ToggleGroup.Item>
+            ))}
+          </ToggleGroup.Root>
+        </Group>
+
+        <Group icon={faRepeat} label={cfg.timesLabel}>
+          <ToggleGroup.Root type="single" value={countValue} onValueChange={onCount} className="inline-flex rounded-full border border-faint p-0.5">
+            {[
+              { v: 'any', text: 'Any', ring: null, aria: 'Any' },
+              ...cfg.buckets.map((b) => ({ v: String(b.tier), text: b.label, ring: TIER_RING[b.tier], aria: b.aria })),
+            ].map(({ v, text, ring, aria }) => {
+              const item = (
+                <ToggleGroup.Item
+                  key={v}
+                  value={v}
+                  aria-label={aria}
+                  // aria-checked, not data-state: the 5+ item's Tooltip trigger overwrites data-state.
+                  className={cx(pill, 'px-2.5 aria-checked:bg-ink aria-checked:font-semibold aria-checked:text-bg')}
+                >
+                  {/* same ring colour as the circles: this doubles as the legend */}
+                  {ring && <i className={cx('inline-block size-2.5 rounded-full border-2', ring)} />}
+                  {text}
+                  {v === '5' && cfg.role === 'hosts' && <FontAwesomeIcon icon={faStar} className="text-[9px] text-gold" />}
+                </ToggleGroup.Item>
+              );
+              return v === '5' && cfg.fiveTip ? (
+                <Tooltip.Root key={v}>
+                  <Tooltip.Trigger asChild>{item}</Tooltip.Trigger>
+                  <Tooltip.Portal>
+                    <Tooltip.Content sideOffset={6} className="z-50 rounded-md bg-ink px-2.5 py-1.5 text-xs font-semibold text-bg">
+                      {cfg.fiveTip}
+                      <Tooltip.Arrow className="fill-ink" />
+                    </Tooltip.Content>
+                  </Tooltip.Portal>
+                </Tooltip.Root>
+              ) : (
+                item
+              );
+            })}
+          </ToggleGroup.Root>
+        </Group>
+
+        <Group icon={cfg.dutyIcon} label="Double duty">
+          <Toggle.Root
+            pressed={filters.duty}
+            onPressedChange={(duty) => set({ duty })}
+            className={cx(pill, 'border border-faint data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:font-semibold data-[state=on]:text-bg')}
+          >
+            <FontAwesomeIcon icon={cfg.dutyIcon} className="text-[11px]" />
+            {cfg.dutyShort}
+          </Toggle.Root>
+        </Group>
+
+        <Group
+          icon={faCalendarDays}
+          label="Seasons"
+          className="flex-[1_1_220px]"
+          extra={
+            <output className="ml-1 font-semibold text-ink">
+              {lo === hi
+                ? `${lo} (${bySeason.get(lo)!.years})`
+                : `${lo}–${hi} (${bySeason.get(lo)!.start}–${endYear(bySeason.get(hi)!)})`}
+            </output>
+          }
+        >
+          <Slider.Root
+            value={filters.range}
+            min={first.season}
+            max={last.season}
+            step={1}
+            minStepsBetweenThumbs={0}
+            onValueChange={(v) => set({ range: [v[0], v[1]] })}
+            className="relative flex h-[30px] touch-none items-center select-none"
+          >
+            <Slider.Track className="relative h-1 grow rounded-full bg-faint">
+              <Slider.Range className="absolute h-full rounded-full bg-ink" />
+            </Slider.Track>
+            {['First season', 'Last season'].map((l) => (
+              <Slider.Thumb
+                key={l}
+                aria-label={l}
+                className="block size-[18px] cursor-grab rounded-full border-[3px] border-bg bg-ink shadow-[0_0_0_1px_var(--color-ink)] outline-none focus-visible:shadow-[0_0_0_2px_var(--color-gold)] active:cursor-grabbing"
+              />
+            ))}
+          </Slider.Root>
+        </Group>
+
+        <Group icon={faMagnifyingGlass} label="Find">
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchBox value={filters.q} entries={entries} noun={cfg.noun} dutyIcon={cfg.dutyIcon} onChange={(q) => set({ q })} onSelect={onSelectPerson} />
+            {cfg.role !== 'cast' && <div className="flex items-center gap-2">
+              <Switch.Root
+                id="lines"
+                checked={filters.lines}
+                onCheckedChange={(lines) => set({ lines })}
+                className="relative h-5 w-9 cursor-pointer rounded-full bg-faint outline-none focus-visible:ring-2 focus-visible:ring-gold data-[state=checked]:bg-gold"
+              >
+                <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-ink transition-transform data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-bg" />
+              </Switch.Root>
+              <Label.Root htmlFor="lines" className="flex cursor-pointer items-center gap-1.5 text-[13px] text-muted">
+                <FontAwesomeIcon icon={faBezierCurve} className="text-[11px]" />
+                Lines
+              </Label.Root>
+            </div>}
+          </div>
+        </Group>
+      </div>
+
+      {/* Totals + reset live in the sticky bar so they never scroll away. */}
+      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-1 px-6 pb-2.5 text-[13px] text-muted" aria-live="polite">
+        <span>
+          <b className="font-semibold text-ink">{stats.people.toLocaleString()}</b> {stats.people === 1 ? cfg.noun : cfg.nounPlural} ·{' '}
+          <b className="font-semibold text-ink">{stats.stints.toLocaleString()}</b> {cfg.role === 'hosts' ? 'hosting stints' : 'performances'} shown
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <i className="inline-grid size-3.5 place-items-center rounded-full bg-ink text-bg">
+            <FontAwesomeIcon icon={cfg.dutyIcon} className="text-[7px]" />
+          </i>
+          {cfg.dutyShort.toLowerCase()}
+        </span>
+        <button
+          type="button"
+          onClick={onReset}
+          disabled={!dirty}
+          className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-faint px-3 py-1 text-[13px] text-ink transition-colors hover:border-ink disabled:cursor-default disabled:border-transparent disabled:text-faint"
+        >
+          <FontAwesomeIcon icon={faRotateLeft} className="text-[11px]" />
+          Reset filters
+        </button>
+      </div>
+    </div>
+  );
+}

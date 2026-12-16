@@ -1,0 +1,62 @@
+name: Update data & deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Sun + Mon 15:00 UTC: Wikipedia is usually updated within hours of Saturday's
+    # show; Monday catches late edits (photos, gender for first-time hosts).
+    - cron: "0 15 * * 0,1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Refresh data from Wikipedia/Wikidata
+        if: github.event_name != 'push'
+        run: npm run data
+
+      - name: Commit data if hosts changed
+        if: github.event_name != 'push'
+        run: |
+          if git diff --quiet HEAD -- public/snl.json; then echo "No change"; exit 0; fi
+          strip='let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);delete j.generated;console.log(JSON.stringify(j))})'
+          old=$(git show HEAD:public/snl.json | node -e "$strip")
+          new=$(node -e "$strip" < public/snl.json)
+          if [ "$old" = "$new" ]; then echo "Only the timestamp changed"; git checkout -- public/snl.json; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update SNL host data"
+          git push
+
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

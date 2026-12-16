@@ -1,0 +1,88 @@
+import type { Filters, GenderFilter, Person } from './types';
+
+export const ALL_COUNTS = ['1', '2', '3', '4', '5'];
+export const tier = (n: number) => Math.min(n, 5);
+
+export const fmtDate = (d: string) =>
+  new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+export const initials = (name: string) =>
+  name.split(/\s+/).filter((w) => /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join('');
+
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+// Literal class strings so Tailwind can see them.
+export const RING: Record<number, string> = {
+  1: 'after:border-transparent',
+  2: 'after:border-c2',
+  3: 'after:border-c3',
+  4: 'after:border-c4',
+  5: 'after:border-gold',
+};
+export const STROKE: Record<number, string> = {
+  2: 'stroke-c2 opacity-30',
+  3: 'stroke-c3 opacity-30',
+  4: 'stroke-c4 opacity-35',
+  5: 'stroke-gold opacity-45',
+};
+
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function matches(p: Person, count: number, f: Filters, tierOf: (n: number) => number) {
+  if (f.gender === 'other') {
+    if (p.gender === 'male' || p.gender === 'female') return false;
+  } else if (f.gender !== 'all' && p.gender !== f.gender) return false;
+  if (!f.counts.includes(String(tierOf(count)))) return false;
+  if (f.q.trim() && !fold(p.name).includes(fold(f.q.trim()))) return false;
+  return true;
+}
+
+export const isFiltering = (f: Filters) => f.gender !== 'all' || f.counts.length < 5 || !!f.q || f.duty;
+
+// ---------------------------------------------------------------- URL state
+const GENDERS: GenderFilter[] = ['all', 'female', 'male', 'other'];
+
+export function readUrl(first: number, last: number): Filters {
+  const qs = new URLSearchParams(location.search);
+  const g = qs.get('g') as GenderFilter;
+  const n = qs.get('n')?.split('').filter((c) => ALL_COUNTS.includes(c));
+  const [a, b] = (qs.get('s') || '').split('-').map(Number);
+  return {
+    gender: GENDERS.includes(g) ? g : 'all',
+    counts: n?.length === 1 ? n : ALL_COUNTS,
+    range: [a >= first && a <= last ? a : first, b >= first && b <= last && b >= (a || first) ? b : last],
+    q: qs.get('q') || '',
+    duty: qs.get('d') === '1',
+    lines: qs.get('lines') !== '0',
+  };
+}
+
+export function writeUrl(f: Filters, first: number, last: number) {
+  const p = new URLSearchParams();
+  if (f.gender !== 'all') p.set('g', f.gender);
+  if (f.counts.length < 5) p.set('n', [...f.counts].sort().join(''));
+  if (f.range[0] !== first || f.range[1] !== last) p.set('s', f.range.join('-'));
+  if (f.q) p.set('q', f.q);
+  if (f.duty) p.set('d', '1');
+  if (!f.lines) p.set('lines', '0');
+  const s = p.toString();
+  history.replaceState(null, '', s ? `?${s}` : location.pathname);
+}
+
+export const defaultFilters = (first: number, last: number, lines = true): Filters => ({
+  gender: 'all',
+  counts: ALL_COUNTS,
+  range: [first, last],
+  q: '',
+  duty: false,
+  lines,
+});
+
+export const isDirty = (f: Filters, first: number, last: number) =>
+  isFiltering(f) || f.range[0] !== first || f.range[1] !== last;
+
+/** Decade a season starts in, e.g. 1980 for 1980–81. A divider goes before the first season of each decade. */
+export const decadeOf = (startYear: number) => Math.floor(startYear / 10) * 10;
+
+/** Site root relative to the current page ("./" or "../"), from <meta name="site-root">. */
+export const siteRoot = () => document.querySelector<HTMLMetaElement>('meta[name="site-root"]')?.content ?? './';

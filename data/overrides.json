@@ -1,0 +1,8 @@
+{
+  "_comment": "Per-person fields keyed by Wikidata id (e.g. {\"Q123\": {\"gender\": \"female\"}}). _alsoGuest marks host-as-musical-guest credits the scraper can't detect: \"YYYY-MM-DD|Host name\".",
+  "_alsoGuest": [
+    "1975-11-22|Lily Tomlin",
+    "1983-01-22|Lily Tomlin",
+    "1981-02-14|Debbie Harry"
+  ]
+}
