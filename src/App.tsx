@@ -232,9 +232,16 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
     leavePending.current = false;
     setHoverKey(key);
   };
+  // One pending leave at a time: pointerout and the pointermove safety net below both
+  // call this, and a second timer must replace the first, not orphan it (an orphan fires
+  // after the pointer has reached the next item and drops every other highlight).
   const leave = () => {
     clearTimeout(leaveTimer.current);
-    leaveTimer.current = window.setTimeout(() => setHoverKey(null), 90);
+    leavePending.current = true;
+    leaveTimer.current = window.setTimeout(() => {
+      leavePending.current = false;
+      setHoverKey(null);
+    }, 90);
   };
   // Safety net for missed pointerout events: a fast move can skip them (e.g. when the
   // hovered cast line is re-ordered to the top of the SVG, or the pointer lands on the
@@ -252,11 +259,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
         }
       } else if (!leavePending.current) {
         // Don't keep pushing the timer back while the pointer is still moving.
-        leavePending.current = true;
-        leaveTimer.current = window.setTimeout(() => {
-          leavePending.current = false;
-          setHoverKey(null);
-        }, 90);
+        leave();
       }
     };
     const onLeaveWindow = () => leave();
