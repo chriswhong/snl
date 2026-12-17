@@ -6,6 +6,7 @@ import {
   faCalendarDays,
   faCheck,
   faChevronDown,
+  faGenderless,
   faGuitar,
   faMagnifyingGlass,
   faMars,
@@ -136,7 +137,8 @@ export default function FilterBar({ cfg, filters, onChange, seasons, entries, on
               ['all', 'All', null],
               ['female', 'Women', faVenus],
               ['male', 'Men', faMars],
-              ['other', 'Groups & other', faPeopleGroup],
+              // Cast members are individuals; only hosts and musical guests include groups.
+              ['other', cfg.role === 'cast' ? 'Other' : 'Groups & other', cfg.role === 'cast' ? faGenderless : faPeopleGroup],
             ] as const
           ).map(([v, text, icon]) => (
             <ToggleGroup.Item key={v} value={v} className={cx(pill, 'data-[state=on]:bg-ink data-[state=on]:font-semibold data-[state=on]:text-bg')}>
