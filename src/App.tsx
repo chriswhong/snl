@@ -593,6 +593,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
           An unofficial fan project. Not affiliated with or endorsed by NBC, NBCUniversal, Broadway Video or <i>Saturday Night Live</i>.
           “Saturday Night Live” and “SNL” are trademarks of NBCUniversal Media, LLC.
         </p>
+        <p className="mt-2">If anyone at SNL sees this, I would love some VIP tickets 🚡❤️</p>
       </footer>
     </>
   );
