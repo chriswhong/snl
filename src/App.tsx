@@ -155,6 +155,10 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
     const grid = gridEl?.getBoundingClientRect();
     if (gridEl) setGridCols(getComputedStyle(gridEl).gridTemplateColumns.split(' ').length);
     const midX = grid ? grid.left + grid.width / 2 - box.left : box.width / 2;
+    // Top and bottom of the seasons in range: stubs to stints outside it end here.
+    const shownSecs = chart.querySelectorAll<HTMLElement>('section:not([hidden])');
+    const topY = shownSecs.length ? shownSecs[0].getBoundingClientRect().top - box.top - 2 : 0;
+    const botY = shownSecs.length ? shownSecs[shownSecs.length - 1].getBoundingClientRect().bottom - box.top + 2 : box.height;
     const paths: LinkPath[] = [];
     if (role !== 'cast') for (const [id, list] of byPerson) {
       if (list.length < 2 || !matching.has(id)) continue;
@@ -166,6 +170,18 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
       const t = cfg.tierOf(countOf(id));
       for (let i = 1; i < pts.length; i++) {
         paths.push({ id, d: curve(pts[i - 1], pts[i], midX), tier: t });
+      }
+      // Stints outside the season range: a dashed lead-out from the nearest visible one.
+      if (!pts.length) continue;
+      const before = list.filter((a) => isOn(a) && a.season < lo).length;
+      const after = list.filter((a) => isOn(a) && a.season > hi).length;
+      if (before) {
+        const p = pts[0];
+        paths.push({ id, d: curve(p, [p[0], topY], midX), tier: t, stub: { x: p[0], y: topY, text: `+${before} earlier`, below: false } });
+      }
+      if (after) {
+        const p = pts.at(-1)!;
+        paths.push({ id, d: curve(p, [p[0], botY], midX), tier: t, stub: { x: p[0], y: botY, text: `+${after} later`, below: true } });
       }
     }
     setLines({ paths, w: box.width, h: box.height });

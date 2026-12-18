@@ -7,7 +7,11 @@ export interface LinkPath {
   tier: number;
   /** Cast tenure segment: drawn heavier, since it's the point of the view. */
   straight?: boolean;
+  /** Lead-out to stints outside the season range: drawn dashed, for the active person only, with a label at its end. */
+  stub?: { x: number; y: number; text: string; below: boolean };
 }
+
+const FILL: Record<number, string> = { 2: 'fill-c2', 3: 'fill-c3', 4: 'fill-c4', 5: 'fill-gold' };
 
 interface Props {
   paths: LinkPath[];
@@ -22,7 +26,7 @@ export default memo(function Links({ paths, activeId, width, height, hidden }: P
   if (hidden) return null;
   return (
     <svg aria-hidden="true" width={width} height={height} className="pointer-events-none absolute top-0 left-0 z-0 overflow-visible">
-      {paths.map((p, i) => (
+      {paths.map((p, i) => !p.stub && (
         <path
           key={i}
           d={p.d}
@@ -47,7 +51,22 @@ export const ActiveLinks = memo(function ActiveLinks({ paths, activeId, width, h
       {mine.map((p, i) => (
         <g key={i}>
           <path d={p.d} className="fill-none stroke-bg stroke-[5] [stroke-linecap:round]" opacity={0.85} />
-          <path d={p.d} className={cx('fill-none stroke-[2.2] [stroke-linecap:round]', STROKE[p.tier])} style={{ opacity: 1 }} />
+          <path
+            d={p.d}
+            className={cx('fill-none stroke-[2.2] [stroke-linecap:round]', STROKE[p.tier])}
+            style={{ opacity: p.stub ? 0.8 : 1 }}
+            strokeDasharray={p.stub ? '2 5' : undefined}
+          />
+          {p.stub && (
+            <text
+              x={p.stub.x}
+              y={p.stub.y + (p.stub.below ? 14 : -6)}
+              textAnchor="middle"
+              className={cx('stroke-bg text-[11px] font-semibold [paint-order:stroke] [stroke-width:4px]', FILL[p.tier])}
+            >
+              {p.stub.text}
+            </text>
+          )}
         </g>
       ))}
     </svg>

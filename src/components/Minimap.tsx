@@ -108,7 +108,18 @@ export default function Minimap(props: Props) {
   };
   const inRange = (s: number) => s >= range[0] && s <= range[1];
 
-  const active = activeId ? byPerson.get(activeId)!.filter((a) => inRange(a.season)) : [];
+  // Every stint of the active person, in range or not: the minimap is where the rest of their story shows.
+  const active = activeId ? byPerson.get(activeId)! : [];
+  const shown = (a: Appearance) => inRange(a.season) && props.isOn(a);
+  const nShown = active.filter(shown).length;
+  const seg = (a: Appearance, i: number) => {
+    const prev = active[i];
+    const [p0, p1] = [pos.get(prev.key)!, pos.get(a.key)!];
+    // cast tenure: straight down the column, like the main view
+    return props.fixed && a.col === prev.col && a.season === prev.season + 1
+      ? `M${p0[0]},${p0[1]} L${p1[0]},${p1[1]}`
+      : curve(p0, p1, LABEL + (cols * P) / 2, MINI);
+  };
   const color = activeId ? TIER_COLOR[tier(countOf(activeId))] : '';
 
   return (
@@ -116,7 +127,12 @@ export default function Minimap(props: Props) {
       <div className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold text-muted">
         <FontAwesomeIcon icon={faMap} className="text-[11px]" />
         <span className="max-w-[170px] truncate text-left">{activeId ? people[activeId].name : 'All seasons'}</span>
-        {activeId && <span className="font-normal">· {active.length}</span>}
+        {activeId && (
+          <span className="font-normal whitespace-nowrap">
+            · {active.length}
+            {nShown < active.length && <span title="Stints in the current filters"> ({nShown} shown)</span>}
+          </span>
+        )}
       </div>
       {(
         <div className="px-2 pb-2">
@@ -165,34 +181,37 @@ export default function Minimap(props: Props) {
           <Dots bySeason={bySeason} people={people} pos={pos} isOn={props.isOn} range={range} dim={!!activeId} />
           {active.length > 0 && (
             <g>
+              {/* links between stints both shown in the main view: solid; any that leave it: dashed */}
               <path
-                d={active
-                  .slice(1)
-                  .map((a, i) => {
-                    const [p0, p1] = [pos.get(active[i].key)!, pos.get(a.key)!];
-                    // cast tenure: straight down the column, like the main view
-                    return props.fixed && a.col === active[i].col && a.season === active[i].season + 1
-                      ? `M${p0[0]},${p0[1]} L${p1[0]},${p1[1]}`
-                      : curve(p0, p1, LABEL + (cols * P) / 2, MINI);
-                  })
-                  .join(' ')}
+                d={active.slice(1).map((a, i) => (shown(a) && shown(active[i]) ? seg(a, i) : '')).join(' ')}
                 fill="none"
                 stroke={color}
                 strokeWidth={0.9}
                 strokeLinecap="round"
               />
+              <path
+                d={active.slice(1).map((a, i) => (shown(a) && shown(active[i]) ? '' : seg(a, i))).join(' ')}
+                fill="none"
+                stroke={color}
+                strokeWidth={0.7}
+                strokeDasharray="1 1.4"
+                strokeOpacity={0.75}
+              />
               {active.map((a) => {
                 const [x, y] = pos.get(a.key)!;
+                const on = shown(a);
                 return (
                   <circle
                     key={a.key}
                     cx={x}
                     cy={y}
-                    r={a.key === activeKey ? 2.8 : 2.1}
-                    fill={a.key === activeKey ? 'var(--color-ink)' : color}
-                    stroke="var(--color-bg)"
-                    strokeWidth={0.6}
-                  />
+                    r={a.key === activeKey ? 2.8 : on ? 2.1 : 1.8}
+                    fill={a.key === activeKey ? 'var(--color-ink)' : on ? color : 'var(--color-bg)'}
+                    stroke={on ? 'var(--color-bg)' : color}
+                    strokeWidth={on ? 0.6 : 0.7}
+                  >
+                    {!on && <title>Outside the current filters</title>}
+                  </circle>
                 );
               })}
             </g>
