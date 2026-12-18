@@ -71,7 +71,8 @@ async function scrapeEpisodes() {
         const date = $r.find('.dtstart').first().text().trim() || textDate($, tds);
         const hostCell = $r.find('td.summary').first();
         const hostText = clean(hostCell.text());
-        if (!date || date > today || /^TBA$/i.test(hostText)) return; // not yet aired
+        // Unaired episodes are kept once Wikipedia names the host; the page marks them upcoming.
+        if (!date || /^TBA$/i.test(hostText) || (date > today && (!hostText || hostText === '—'))) return;
 
         const hosts = [];
         hostCell.find('a[rel="mw:WikiLink"]').each((_, a) => {
@@ -85,6 +86,7 @@ async function scrapeEpisodes() {
 
         const guestCell = hostCell.next('td');
         guestCell.find('br').replaceWith(', '); // stacked credits otherwise run together
+        const guestText = clean(guestCell.text());
         const guestLinks = guestCell
           .find('a[rel="mw:WikiLink"]')
           .map((_, a) => ({ title: $(a).attr('title'), text: clean($(a).text()) }))
@@ -96,7 +98,7 @@ async function scrapeEpisodes() {
           ep: +clean($(tds[0]).text()) || eps.length + 1,
           date,
           hosts,
-          guest: clean(guestCell.text()) || null,
+          guest: /^TBA$/i.test(guestText) ? null : guestText || null, // upcoming: guest not announced yet
           guestLinks,
         });
       });

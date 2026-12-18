@@ -29,7 +29,10 @@ const n = (x) => x.toLocaleString('en-US');
 const plural = (k, one, many) => `${n(k)} ${k === 1 ? one : many}`;
 
 /** Everything the pages need, derived once per build. */
-function derive(data) {
+function derive(full) {
+  // Announced-but-unaired episodes are for the interactive page; counts and lists here are aired only.
+  const today = new Date().toISOString().slice(0, 10);
+  const data = { ...full, episodes: full.episodes.filter((e) => e.date <= today) };
   const P = data.people;
   const first = data.seasons[0];
   const last = data.seasons.at(-1);

@@ -3,7 +3,7 @@ import { Popover } from 'radix-ui';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMasksTheater, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, CastMember, Episode, Filters, Role, SnlData } from './types';
-import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isFiltering, matches, personSlugs, readPersonSlug, readUrl, siteRoot, writeUrl } from './lib';
+import { ALL_COUNTS, decadeOf, defaultFilters, fmtDate, isDirty, isUpcoming, isFiltering, matches, personSlugs, readPersonSlug, readUrl, siteRoot, writeUrl } from './lib';
 import { ROLES, type RoleConfig } from './roles';
 import FilterBar from './components/FilterBar';
 import ViewSwitcher from './components/ViewSwitcher';
@@ -372,7 +372,7 @@ function Viz({ data, cfg }: { data: SnlData; cfg: RoleConfig }) {
         nav={<ViewSwitcher cfg={cfg} counts={roleCounts} />}
       />
       <p className="mx-auto max-w-[1800px] px-6 pt-3 text-[13px] leading-snug text-muted"><span className="block max-w-[110ch]">
-          {cfg.dek(counts.size, episodes.length, seasons.length)}{' '}
+          {cfg.dek(counts.size, episodes.filter((e) => !isUpcoming(e.date)).length, seasons.length)}{' '}
           {role === 'cast' ? (
             <>A hollow dot marks each season a cast member hosted the show.</>
           ) : (

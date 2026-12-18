@@ -6,6 +6,9 @@ export const tier = (n: number) => Math.min(n, 5);
 export const fmtDate = (d: string) =>
   new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+/** Not aired yet (viewer's local date): announced on Wikipedia, kept so the page can show it early. */
+export const isUpcoming = (d: string) => d > new Date().toLocaleDateString('en-CA');
+
 export const initials = (name: string) =>
   name.split(/\s+/).filter((w) => /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join('');
 

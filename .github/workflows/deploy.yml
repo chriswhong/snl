@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
   schedule:
-    # Sun + Mon 15:00 UTC: Wikipedia is usually updated within hours of Saturday's
-    # show; Monday catches late edits (photos, gender for first-time hosts).
-    - cron: "0 15 * * 0,1"
+    # Daily 15:00 UTC: picks up newly announced hosts (shown as upcoming), the
+    # Saturday show by Sunday morning, and late edits. Commits only on real changes.
+    - cron: "0 15 * * *"
   workflow_dispatch:
 
 permissions:

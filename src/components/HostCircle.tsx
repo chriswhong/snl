@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMasksTheater, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, Person } from '../types';
-import { RING, cx, fmtDate, initials, tier } from '../lib';
+import { RING, cx, fmtDate, initials, isUpcoming, tier } from '../lib';
 
 interface Props {
   app: Appearance;
@@ -31,6 +31,7 @@ export default memo(function HostCircle({ app, person, count: n, noun, dutyIcon,
       />
     );
   }
+  const upcoming = !!app.ep && isUpcoming(app.ep.date);
   return (
     <button
       type="button"
@@ -38,9 +39,10 @@ export default memo(function HostCircle({ app, person, count: n, noun, dutyIcon,
       data-key={app.key}
       data-hi={hi || undefined}
       data-off={off || undefined}
+      data-upcoming={upcoming || undefined}
       tabIndex={off ? -1 : undefined}
       aria-disabled={off || undefined}
-      aria-label={`${person.name}, season ${app.season}${app.ep ? ` episode ${app.ep.ep}` : ''}${app.badge ? `, ${dutyLabel.toLowerCase()}` : ''}${app.alum ? `, ${ALUM[app.alum]}` : ''}, ${n} time${n > 1 ? 's' : ''} as ${noun}`}
+      aria-label={`${person.name}, season ${app.season}${app.ep ? ` episode ${app.ep.ep}` : ''}${app.badge ? `, ${dutyLabel.toLowerCase()}` : ''}${app.alum ? `, ${ALUM[app.alum]}` : ''}${upcoming ? `, upcoming ${fmtDate(app.ep!.date)}` : ''}, ${n} time${n > 1 ? 's' : ''} as ${noun}`}
       style={app.col !== undefined ? { gridColumnStart: app.col + 1 } : undefined}
       className={cx(
         size,
@@ -48,6 +50,8 @@ export default memo(function HostCircle({ app, person, count: n, noun, dutyIcon,
         'transition-[opacity,filter,scale] duration-200 [&:not([data-off])]:hover:z-10 [&:not([data-off])]:hover:scale-112',
         "after:pointer-events-none after:absolute after:-inset-[3px] after:rounded-full after:border-2 after:content-['']",
         RING[tier(n)],
+        // Not aired yet: dashed ring, faded photo.
+        'data-upcoming:after:border-dashed data-upcoming:[&>img]:opacity-60',
         'data-hi:z-10 data-hi:scale-112 data-hi:after:border-[3px] data-hi:after:border-ink',
         'data-off:opacity-[.12] data-off:grayscale',
         'outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink',

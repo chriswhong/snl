@@ -2,7 +2,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowUpRightFromSquare, faMasksTheater, faNewspaper, faPen, faStar, faThumbtack, faXmark } from '@fortawesome/free-solid-svg-icons';
 import type { Appearance, CastMember, Episode, Person } from '../types';
 import type { RoleConfig } from '../roles';
-import { cx, fmtDate } from '../lib';
+import { cx, fmtDate, isUpcoming } from '../lib';
 import PhotoCredit from './PhotoCredit';
 
 interface Props {
@@ -100,6 +100,7 @@ function EpisodeBody({ cfg, app, people, stints }: Props) {
       {app.duty && <DutyChip cfg={cfg} text={app.duty === app.id ? cfg.dutySelf : cfg.dutyVia(people[app.duty].name)} />}
       <p className="mb-2">
         Season {ep.season}, episode {ep.ep} · {fmtDate(ep.date)}
+        {isUpcoming(ep.date) && <span className="ml-1.5 rounded-sm bg-chip px-1 py-px text-[10px] font-semibold tracking-wide text-ink uppercase">Upcoming</span>}
         {others.length > 0 && (
           <>
             <br />
@@ -121,7 +122,7 @@ function EpisodeBody({ cfg, app, people, stints }: Props) {
                 S{a.season} · E{a.ep!.ep}
                 {a.duty && <FontAwesomeIcon icon={cfg.dutyIcon} className="ml-1.5 text-[10px]" aria-label={cfg.dutyShort} />}
               </span>
-              <span>{fmtDate(a.ep!.date)}</span>
+              <span>{isUpcoming(a.ep!.date) ? `Upcoming · ${fmtDate(a.ep!.date)}` : fmtDate(a.ep!.date)}</span>
             </li>
           ))}
         </ol>

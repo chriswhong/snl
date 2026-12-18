@@ -23,7 +23,7 @@ The often-cited [hhllcks/snldb](https://github.com/hhllcks/snldb) dataset was la
 Notes:
 - Each host of a co-hosted episode gets their own circle, and that episode counts toward each person's total.
 - Names come from the current Wikipedia article title, so "Ellen Page" (2014) appears as Elliot Page and "The Rock" as Dwayne Johnson.
-- Episodes that haven't aired yet, or whose host is still "TBA", are skipped.
+- Episodes whose host is still "TBA" are skipped. Once Wikipedia names the host, the episode is included and marked upcoming (dashed ring) until its air date; the SEO pages and episode counts include aired episodes only.
 
 ### Corrections
 
@@ -61,7 +61,7 @@ npm run build   # typecheck + production build to dist/
 
 ## Keeping it current
 
-`.github/workflows/deploy.yml` runs every Sunday and Monday (and on demand). It refreshes the data, commits it only if the hosts actually changed, then builds and deploys to GitHub Pages. Pushes to `main` also deploy. In the repo, set Settings → Pages → Source to **GitHub Actions**.
+`.github/workflows/deploy.yml` runs daily (and on demand). It refreshes the data, commits it only if the hosts actually changed, then builds and deploys to GitHub Pages. Pushes to `main` also deploy. In the repo, set Settings → Pages → Source to **GitHub Actions**.
 
 URL parameters save the current filters, so you can link to a filtered view, e.g. `?n=5&g=female` for women in the Five-Timers Club, or `?m=1` for hosts who were also the musical guest.
 
